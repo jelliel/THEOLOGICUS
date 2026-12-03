@@ -13,7 +13,7 @@ const ROOT = process.env.THEO_ROOT || process.cwd();
 const HTML = path.join(ROOT, 'THEOLOGICUS.html');
 // Historique : v690 +1 (paquet .md + routage AUTO), v691 +1 (canaux),
 // v692 +1 (routines), v693 +1 (contrôle MCP borné). v683 a retiré v678.
-const MODULES_ATTENDUS = 148; // v710 — +1 (v710-fluide) //
+const MODULES_ATTENDUS = 149; // v711 — +1 (v711-shamela) //
 
 // Ancres critiques : si l'une manque, l'appli est cassée indépendamment des bancs.
 // (Uniquement des chaînes PRÉSENTES dans le HTML STATIQUE — v598-plus est créé
