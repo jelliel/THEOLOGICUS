@@ -84,11 +84,15 @@ function ok(label, cond, detail) {
     const m = document.getElementById('v577-modal');
     return m && m.classList.contains('open') && document.getElementById('v577-corps').innerHTML.length > 100;
   }, null, { timeout: 8000 });
-  const pan = await page.evaluate(() => ({
-    temps: document.getElementById('v577-corps').textContent.indexOf('Temps ordinaire') !== -1,
-    note: document.getElementById('v577-corps').textContent.indexOf('INDICATIVES') !== -1 ||
-          document.getElementById('v577-corps').textContent.indexOf('missel') !== -1
-  }));
+  const pan = await page.evaluate(() => {
+    const txt = document.getElementById('v577-corps').textContent;
+    return {
+      /* v711 — « Temps ordinaire » EN DUR échouait en Avent/Carême. On vérifie
+         le COMPORTEMENT : une saison liturgique identifiable est affichée. */
+      temps: /Temps ordinaire|Avent|Carême|pascal|Noël|Épiphanie/i.test(txt),
+      note: txt.indexOf('INDICATIVES') !== -1 || txt.indexOf('missel') !== -1
+    };
+  });
   ok('le panneau affiche le temps liturgique du jour', pan.temps);
   ok('la note d’honnêteté (missel) est présente', pan.note);
   /* v686 — Ce test cherchait « octobre » EN DUR. Il ne pouvait donc passer

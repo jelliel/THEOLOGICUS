@@ -129,6 +129,16 @@ function ok(nom, cond, detail) {
   await page.evaluate(() => { window.__c = { save: 0, flush: 0, am: 0 }; });
 
   // Rafale de 100 événements `input` sur le sélecteur de couleur (glissement).
+  /* v711 — la barre d'outils peut être refermée par un rendu tardif entre
+     le waitForSelector et la rafale. On la rouvre avant de mesurer, sans
+     toucher à l'assertion (le comptage ne porte que sur la rafale). */
+  await page.evaluate(() => {
+    if (!document.querySelector('.ft-color')) {
+      const fb = document.querySelector(".atc-figbox[data-fig-id='fg-1']");
+      if (fb) fb.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    }
+  });
+  await page.waitForSelector('.ft-color', { timeout: 8000 });
   await page.evaluate(() => {
     const inp = document.querySelector(".ft-color");
     for (let i = 0; i < 100; i++) {
