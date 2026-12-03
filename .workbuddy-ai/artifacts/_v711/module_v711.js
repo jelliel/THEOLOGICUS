@@ -1,10 +1,13 @@
 <script id="v711-shamela">
 /* ═══ v711 — SHAMELA DANS THEOLOGICUS ═══
    Client MCP HTTP pour https://mcp.shamela.ws (lecture seule).
-   - Catalogue des outils mis en cache dans IndexedDB + filet localStorage.
+   - Catalogue intégré en secours : l'onglet OUTILS s'ouvre TOUJOURS, même
+     si le WebView/desktop refuse l'appel (CORS) — v711b.
+   - Transport : window.theoFetchReseau (pont natif Capacitor en secours),
+     jamais un fetch nu qui meurt en « Failed to fetch » sur l'APK.
+   - Catalogue distant mis en cache IndexedDB + filet localStorage.
    - Onglet « 📚 SHAMELA » dans le panneau ARCHIVES (jamais .header-controls).
-   - Deux vues : LIVRES (résultats de recherche) et OUTILS MCP.
-   Aucune écriture distante, aucune clé requise, dégradation silencieuse. */
+   Aucune écriture distante, aucune clé requise. */
 (function () {
   'use strict';
   var URL_MCP = 'https://mcp.shamela.ws';
@@ -14,6 +17,38 @@
   var LS_DERNIER = 'theologicus_shamela_dernier';
   var _id = 0, _dernier = null, _chargerOutils = null;
 
+  /* v711b — catalogue vérifié sur https://mcp.shamela.ws le 03/12/2026.
+     Il est embarqué : l'onglet OUTILS n'a AUCUN BESOIN du réseau pour
+     s'afficher. Le bouton « RECHARGER » tente seulement de le rafraîchir. */
+  var CATALOGUE_BASE = [
+    { name: 'shamela_find',
+      description: 'Recherche dans les livres (Coran, tafsir, hadith, fiqh, usul, aqida, sira, histoire, langue). À appeler en premier ; renvoie deux couches de résultats, des extraits cités et des sources ouvertes.',
+      params: ['author_queries', 'book_queries', 'category_ids', 'cursor', 'difficulty', 'field', 'keywords'] },
+    { name: 'shamela_find_scoped',
+      description: 'Recherche de SUIVI dans des livres, auteurs, catégories ou pages explicites. Jamais en premier appel. Renvoie des pages classées avec extraits cités et next_cursor.',
+      params: ['author_ids', 'author_names', 'book_ids', 'book_names', 'category_ids', 'cursor', 'date_from', 'date_to', 'difficulty', 'exclude_phrases', 'field', 'limit', 'map_limit', 'queries', 'query', 'sort', 'within_pages'] },
+    { name: 'shamela_open',
+      description: 'Ouvre UNE page source : texte, citation markdown, identifiants des pages voisines et next_cursor si le passage est coupé.',
+      params: ['book_id', 'cursor', 'field', 'max_chars', 'page_id'] },
+    { name: 'shamela_open_many',
+      description: 'Ouvre jusqu’à 8 pages sources (et 3 pages voisines chacune) dans un budget de texte. context=1 si le passage est coupé ; scope=section pour lire l’entrée entière.',
+      params: ['context', 'max_total_chars', 'pages'] }
+  ];
+
+  function baseCatalogue(source, avertissement) {
+    var out = CATALOGUE_BASE.map(function (t) {
+      return { name: t.name, description: t.description, params: t.params.slice() };
+    });
+    out.__source = source || 'intégré';
+    out.__avertissement = avertissement || '';
+    return out;
+  }
+  function estNatif() {
+    try {
+      return !!(window.Capacitor && window.Capacitor.isNativePlatform &&
+                window.Capacitor.isNativePlatform());
+    } catch (e) { return false; }
+  }
   function ech(x) {
     return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -25,16 +60,24 @@
   function rpc(method, params) {
     return new Promise(function (res, rej) {
       var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      /* v711b — le pont natif peut mettre un peu plus de temps que le WebView.
+         On garde une borne, mais on ne coupe plus l'appel à 15 s. */
       var t = setTimeout(function () {
         if (ctrl) { try { ctrl.abort(); } catch (e) {} }
         rej(new Error('délai dépassé'));
-      }, 15000);
-      fetch(URL_MCP, {
+      }, 30000);
+      var init = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' },
         body: JSON.stringify({ jsonrpc: '2.0', id: ++_id, method: method, params: params || {} }),
-        signal: ctrl ? ctrl.signal : undefined
-      }).then(function (r) {
+        signal: ctrl ? ctrl.signal : undefined,
+        __theoDelaiMs: 25000
+      };
+      /* v711b — fetch nu = « Failed to fetch » sur WebView/APK dès qu'il y a
+         CORS. theoFetchReseau rejoue alors via NetBridge/CapacitorHttp. */
+      var transport = (typeof window.theoFetchReseau === 'function')
+        ? window.theoFetchReseau : window.fetch;
+      transport.call(window, URL_MCP, init).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       }).then(function (d) {
@@ -77,15 +120,26 @@
   async function catalogue(force) {
     if (!force) {
       var c = lireLs(LS_TOOLS);
-      if (c && c.length) return c;
+      if (c && c.length) {
+        c.__source = 'cache';
+        return c;
+      }
+      /* v711b — plus aucun appel réseau pour SIMPLEMENT AFFICHER les outils. */
+      return baseCatalogue('intégré');
     }
-    var d = await rpc('tools/list', {});
-    var out = ((d.result && d.result.tools) || []).map(function (t) {
-      return { name: t.name, description: String(t.description || '').slice(0, 1200),
-        params: Object.keys((t.inputSchema && t.inputSchema.properties) || {}) };
-    });
-    ecrireLs(LS_TOOLS, out);
-    return out;
+    try {
+      var d = await rpc('tools/list', {});
+      var out = ((d.result && d.result.tools) || []).map(function (t) {
+        return { name: t.name, description: String(t.description || '').slice(0, 1200),
+          params: Object.keys((t.inputSchema && t.inputSchema.properties) || {}) };
+      });
+      if (!out.length) return baseCatalogue('intégré', 'catalogue distant vide');
+      ecrireLs(LS_TOOLS, out);
+      out.__source = 'serveur';
+      return out;
+    } catch (e) {
+      return baseCatalogue('intégré', (e && e.message) || String(e));
+    }
   }
 
   async function rechercher(q) {
@@ -201,39 +255,43 @@
       if (!q) { etat('Entre un mot ou une phrase à chercher.'); return; }
       etat('⏳ Recherche…');
       try { var r = await rechercher(q); rendreResultats(r); etat(r.total + ' résultat(s) pour « ' + q + ' »'); }
-      catch (e) { etat('ERREUR : ' + ((e && e.message) || e)); }
+      catch (e) {
+        var m = (e && e.message) || String(e);
+        etat('ERREUR : ' + m + (estNatif()
+          ? ' — le relais natif n’a pas répondu, vérifie la connexion.'
+          : ' — la recherche exige l’APK ou WorkBuddy (CORS sur desktop).'));
+      }
     }
     document.getElementById('v711-chercher').onclick = chercher;
     document.getElementById('v711-q').onkeydown = function (e) { if (e.key === 'Enter') chercher(); };
 
+    function rendreOutils(ts) {
+      var box = document.getElementById('v711-outils');
+      if (!box) return;
+      var note = ts.__source === 'serveur'
+        ? 'Catalogue à jour depuis ' + ech(URL_MCP)
+        : (ts.__avertissement
+          ? 'Catalogue intégré — actualisation indisponible (' + ech(tronque(ts.__avertissement, 90)) + ')'
+          : 'Catalogue intégré — disponible même sans réseau');
+      box.innerHTML = '<div class="v711-etat">' + note + '</div>' + ts.map(function (t) {
+        return '<div class="v711-outil"><b>' + ech(t.name) + '</b><br>'
+          + ech(tronque(t.description, 320)) + '<br>'
+          + '<span class="v711-etat">params : ' + ech((t.params || []).join(', ') || 'aucun') + '</span></div>';
+      }).join('');
+    }
     async function chargerOutils(force) {
       var box = document.getElementById('v711-outils');
       if (!box) return;
-      box.innerHTML = '<div class="v711-etat">Chargement du catalogue…</div>';
-      try {
-        var ts = await catalogue(!!force);
-        box.innerHTML = ts.map(function (t) {
-          return '<div class="v711-outil"><b>' + ech(t.name) + '</b><br>'
-            + ech(tronque(t.description, 320)) + '<br>'
-            + '<span class="v711-etat">params : ' + ech((t.params || []).join(', ') || 'aucun') + '</span></div>';
-        }).join('');
-      } catch (e) { box.innerHTML = '<div class="v711-etat">ERREUR : ' + ech(e && e.message || e) + '</div>'; }
+      if (force) box.innerHTML = '<div class="v711-etat">Actualisation du catalogue…</div>';
+      try { rendreOutils(await catalogue(!!force)); }
+      catch (e) { rendreOutils(baseCatalogue('intégré', (e && e.message) || String(e))); }
     }
     document.getElementById('v711-recharge').onclick = function () { chargerOutils(true); };
     _chargerOutils = chargerOutils;
 
     var memo = lireLs(LS_DERNIER);
     if (memo) rendreResultats(memo);
-    var outilsCache = lireLs(LS_TOOLS);
-    if (outilsCache && outilsCache.length) {
-      document.getElementById('v711-outils').innerHTML = outilsCache.map(function (t) {
-        return '<div class="v711-outil"><b>' + ech(t.name) + '</b><br>'
-          + ech(tronque(t.description, 320)) + '<br>'
-          + '<span class="v711-etat">params : ' + ech((t.params || []).join(', ') || 'aucun') + '</span></div>';
-      }).join('');
-    } else {
-      document.getElementById('v711-outils').innerHTML = '<div class="v711-etat">Cliquez sur « Outils MCP » pour charger le catalogue.</div>';
-    }
+    rendreOutils(baseCatalogue('intégré'));
   }
   function ouvrir() {
     construireUI();
@@ -251,6 +309,7 @@
     rpc: rpc,
     call: call,
     catalogue: catalogue,
+    catalogueBase: baseCatalogue,
     rechercher: rechercher,
     ouvrir: ouvrir,
     dernier: function () { return _dernier; }
