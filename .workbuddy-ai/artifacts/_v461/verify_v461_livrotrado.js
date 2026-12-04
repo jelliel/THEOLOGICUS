@@ -72,11 +72,20 @@ const ok = (name, cond, detail) => { total++; console.log(` ${cond ? '[OK] ' : '
 
   await page.goto(`http://127.0.0.1:${PORT}/THEOLOGICUS.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3500);
+  /* Sous la charge des 5 shards parallèles, l'init du panneau MEDIA peut
+     dépasser 3,5 s. On attend la PRÉSENCE exigée par l'assertion, pas un délai
+     fixe (piège déjà rencontré en v597/v620). */
+  await page.waitForFunction(() => {
+    const p = document.getElementById('v159-media-panel');
+    return !!p && !!document.getElementById('v461-entree') &&
+      !!p.querySelector('#open-studio-modal') && !!p.querySelector('#open-aivideo-modal');
+  }, null, { timeout: 20000 }).catch(() => {});
 
   // 1. entrée dans le menu MEDIA, sans casser les deux existantes
   const menu = await page.evaluate(() => {
     const p = document.getElementById('v159-media-panel');
-    return p ? { entree: !!document.getElementById('v461-entree'), studio: !!p.querySelector('#open-studio-modal'), aivideo: !!p.querySelector('#open-aivideo-modal'), libelle: (document.getElementById('v461-entree') || {}).textContent } : null;
+    return p ? { entree: !!document.getElementById('v461-entree'), studio: !!p.querySelector('#open-studio-modal'), aivideo: !!p.querySelector('#open-aivideo-modal'), libelle: (document.getElementById('v461-entree') || {}).textContent }
+      : { absent: true, href: location.href, html: document.body ? document.body.innerHTML.length : 0 };
   });
   ok('entrée 📖 LivroTrado présente dans le menu MEDIA', !!(menu && menu.entree), JSON.stringify(menu));
   ok('les entrées Studio Vidéo et AI VIDEO sont intactes', !!(menu && menu.studio && menu.aivideo), JSON.stringify(menu));

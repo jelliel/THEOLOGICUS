@@ -157,16 +157,20 @@ function ok(nom, cond, detail) {
       model: 'b', apiKey: 'y', format: 'chat-completions', providerId: 'test-b' }];
     window.__v712FetchAppels.length = 0;
     window.__v712FortDesLeDebut = false;
-    const r1 = await window.callLLM(cfg, msg, {});
+    const r1 = await window.callLLM(cfg, msg, { relay: true });
     const appels1 = window.__v712FetchAppels.slice();
     window.__v712FetchAppels.length = 0;
     window.__v712FortDesLeDebut = true;
-    const r2 = await window.callLLM(cfg, msg, {});
+    const r2 = await window.callLLM(cfg, msg, { relay: true });
     const appels2 = window.__v712FetchAppels.slice();
+    window.__v712FetchAppels.length = 0;
+    window.__v712FortDesLeDebut = false;
+    const r3 = await window.callLLM(cfg, msg, {});
+    const appels3 = window.__v712FetchAppels.slice();
     window.__v712Relay.configs = null;
     window.__v712FetchAppels.length = 0;
-    return { r1: r1.slice(0, 40), r2: r2.slice(0, 40),
-      n1: appels1.length, n2: appels2.length,
+    return { r1: r1.slice(0, 40), r2: r2.slice(0, 40), r3: r3.slice(0, 40),
+      n1: appels1.length, n2: appels2.length, n3: appels3.length,
       t1: appels1[0] && appels1[0].temperature, p1: appels1[0] && appels1[0].top_p,
       m1: appels1[0] && appels1[0].max_tokens };
   });
@@ -174,9 +178,10 @@ function ok(nom, cond, detail) {
      integration.n1 === 2 && integration.t1 === 0.25 && integration.p1 === 0.90 &&
      integration.m1 === 1800,
      JSON.stringify({ n1: integration.n1, t1: integration.t1, p1: integration.p1, m1: integration.m1 }));
-  ok('wrapper callLLM : relais seulement si réponse faible',
-     /détaillée/.test(integration.r1) && integration.n2 === 1 && /détaillée/.test(integration.r2),
-     JSON.stringify({ r1: integration.r1, n2: integration.n2, r2: integration.r2 }));
+  ok('wrapper callLLM : relais seulement si réponse faible ET demandé',
+     /détaillée/.test(integration.r1) && integration.n2 === 1 && /détaillée/.test(integration.r2) &&
+     integration.n3 === 1 && /désolé/.test(integration.r3),
+     JSON.stringify({ r1: integration.r1, n2: integration.n2, n3: integration.n3, r3: integration.r3 }));
 
   const wrapping = await page.evaluate(() => ({
     stream: !!(window.callLLMStream && window.callLLMStream.__v712),

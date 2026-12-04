@@ -139,7 +139,11 @@
     if (typeof orig === 'function') {
       var enveloppe = async function (cfg, messages, opts) {
         var o = appliquer(messages, opts);
-        var relais = (window.__v712Relay && window.__v712Relay.enabled === false) || o.relay === false;
+        /* v712b — OPT-IN. Le banc v461 a mesuré que les appels OCR/traduction
+           sont courts par nature : un relais automatique doublait les appels
+           internes (2→4). Le relais n'est donc ACTIF que si l'appelant le
+           demande explicitement. Le chat streaming n'est pas concerné. */
+        var relais = (window.__v712Relay && window.__v712Relay.enabled === false) || o.relay !== true;
         if (relais) return orig.call(this, cfg, messages, o);
         var r = await decisive(orig, configsPour(cfg), messages, o, this);
         return r.texte;
@@ -160,7 +164,7 @@
     installe = true;
   }
 
-  window.__v712Relay = { enabled: true, configs: null };
+  window.__v712Relay = { enabled: true, configs: null, optIn: true };
   window.__v712AutoTune = {
     version: VERSION,
     classer: classer,

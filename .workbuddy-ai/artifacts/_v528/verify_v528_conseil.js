@@ -103,7 +103,16 @@ if (!relais.child || relais.child.exitCode !== null) { console.log("\nRelais inj
   corps.length = 0;
   await page.evaluate(([m1, m2, m3]) => window.__v528Conseil.delibere('Qui est Dieu selon la Bible ?', [m1, m2, m3]), [cfg.m1, cfg.m2, cfg.m3]);
   await page.waitForTimeout(800);
-  const chat = corps.filter(b => /RÈGLES DE VÉRIFICATION/.test(b));
+  /* Le marqueur est présent dans TOUT prompt système : la vérification
+     post-réponse ajoute donc des appels SUPPLÉMENTAIRES sur le modèle actif.
+     On ne compte que les trois appels de délibération, identifiés par les
+     modèles explicitement choisis — sinon le banc mesure la vérification,
+     pas le conseil (piège v712). */
+  const choisis = [cfg.m1, cfg.m2, cfg.m3];
+  const chat = corps.filter(b => {
+    if (!/RÈGLES DE VÉRIFICATION/.test(b)) return false;
+    try { return choisis.indexOf(JSON.parse(b).model) !== -1; } catch (e) { return false; }
+  });
   const ana = corps.filter(b => /CONVERGENCES/.test(b) && /DIVERGENCES/.test(b));
   ok("trois appels aux modèles ont été émis", chat.length === 3, "n=" + chat.length + " (total corps=" + corps.length + ")");
   const modeles = chat.map(b => { try { return JSON.parse(b).model; } catch (e) { return '?'; } });
