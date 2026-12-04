@@ -38,11 +38,15 @@ const SIGNATURE = () => {
   const t = document.getElementById("v6-topbar");
   if (!t) return {};
   const out = {};
+  /* Un fond `rgba(accent, 0)` et `rgba(0,0,0,0)` sont le MÊME transparent :
+     le sérialiseur CSS choisit l'un ou l'autre selon l'état de survol. On
+     normalise AVANT comparaison, sans assouplir le seuil de l'assertion. */
+  const fond = c => (/^rgba\([^)]*,\s*0\)$/.test(String(c)) ? "transparent" : c);
   Array.prototype.forEach.call(t.querySelectorAll("*"), el => {
     const cl = typeof el.className === "string" && el.className
       ? "." + el.className.trim().split(/\s+/).filter(c => c !== "v597" && c !== "v597-deborde").join(".") : "";
     const cs = getComputedStyle(el);
-    out[el.tagName + (el.id ? "#" + el.id : "") + cl] = [cs.color, cs.backgroundColor, cs.fontSize, cs.width, cs.height, cs.position].join("|");
+    out[el.tagName + (el.id ? "#" + el.id : "") + cl] = [fond(cs.color), fond(cs.backgroundColor), cs.fontSize, cs.width, cs.height, cs.position].join("|");
   });
   return out;
 };
@@ -144,6 +148,11 @@ const SIGNATURE = () => {
   await page.waitForTimeout(450);
   await page.mouse.move(2, 2);
   await page.waitForTimeout(200);
+  /* v713 — les métriques de la barre DÉRIVENT tant que les polices se
+     terminent (largeur de #open-presets mesurée 2 fois sur 4). On attend
+     l'état stabilisé AVANT la signature, sans baisser le seuil de l'assertion. */
+  await page.evaluate(() => { if (document.fonts && document.fonts.ready) return document.fonts.ready; });
+  await page.waitForTimeout(250);
   const sigAp = await page.evaluate(SIGNATURE);
   const perdus = Object.keys(sigAv).filter(k => !(k in sigAp));
   const nouveaux = Object.keys(sigAp).filter(k => !(k in sigAv));
@@ -152,7 +161,7 @@ const SIGNATURE = () => {
   ok("aucun élément apparu", nouveaux.length === 0, nouveaux.slice(0, 5).join(", "));
   const autres = modifies.filter(k => !/v6-grp/.test(k));
   ok("seul .v6-grp change, et seulement de position (ancrage du dégradé)",
-     autres.length === 0, "modifiés : " + modifies.slice(0, 5).join(", "));
+     autres.length === 0, "modifiés : " + modifies.slice(0, 5).map(k => k + " [" + sigAv[k] + "] -> [" + sigAp[k] + "]").join(", "));
   // Conteneur partagé : plusieurs modules y ajoutent des enfants SANS déplacer les
   // contrôles d'ORIGINE (v598 → #v598-plus ; tout module futur vNNN-* fera de même).
   // L'A/B d'ordre doit vérifier l'ordre RELATIF des 12 contrôles d'ORIGINE et IGNORER
