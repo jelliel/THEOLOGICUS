@@ -186,7 +186,7 @@ function ok(nom, cond, detail) {
   const t0 = Date.now();
   await page.evaluate((m) => {
     const p = document.getElementById('v714-fast');
-    p.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 108, clientY: 268 }));
+    p.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, button: 0, clientX: 108, clientY: 268 }));
   }, motRapide);
   await page.waitForTimeout(90);
   const apresClic = await page.evaluate((m) => {
@@ -203,7 +203,7 @@ function ok(nom, cond, detail) {
   ok('appel IA borné (temperature 0.1, max_tokens 320)',
      !!avantClic.opts && avantClic.opts.temperature === 0.1 && avantClic.opts.max_tokens === 320,
      JSON.stringify(avantClic.opts));
-  ok('clic servi par le cache sans second appel, en < 300 ms',
+  ok('double-clic servi par le cache sans second appel, en < 300 ms',
      apresClic.on && apresClic.mot === motRapide && apresClic.source === 'cache' &&
      apresClic.appels === 1 && duree < 300,
      JSON.stringify(apresClic) + ' duree=' + duree + 'ms');
@@ -226,7 +226,8 @@ function ok(nom, cond, detail) {
     const c = document.getElementById('v714-card');
     return { mot: c.dataset.mot, on: c.classList.contains('on') };
   });
-  ok('clic simple sur un mot ouvre la fiche', clic.on && clic.mot === 'Kenosis', JSON.stringify(clic));
+  ok('clic simple ne ouvre plus la fiche (anti ARCHIVES)',
+     !clic.on || clic.mot !== 'Kenosis', JSON.stringify(clic));
 
   await page.evaluate(() => { document.getElementById('v714-card').classList.remove('on'); });
   await page.evaluate(() => {

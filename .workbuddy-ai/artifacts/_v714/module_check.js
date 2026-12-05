@@ -14,7 +14,12 @@
   var EN_COURS = {};        // déduplication : survol + clic + double-clic = 1 appel
   var PREFETCH = { timer: null, mot: '' };
   var ARABE = /[\u0600-\u06FF]/;
-  var INTERDIT = 'a,button,input,textarea,select,[contenteditable="true"],#atc-bubble,#v714-card,#theo-lex-modal,.v713-modal,.v711-modal,[data-no-dict]';
+  /* v717 — élargi après le faux positif « ARCHIVES » : les libellés
+     d'interface ne sont pas toujours dans un <button> sémantique. */
+  var INTERDIT = 'a,button,input,textarea,select,[contenteditable="true"],[role],' +
+    '#atc-bubble,#v714-card,#theo-lex-modal,.v713-modal,.v711-modal,' +
+    '#archives-panel,#v159-media-panel,[class*="menu"],[class*="nav"],[class*="tab"],' +
+    '[data-tab],[data-no-dict]';
 
   function ech(x) {
     return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -307,15 +312,10 @@
       var mot = motDepuisElement(e.target);
       if (mot) prefetch(mot);
     }, false);
-    document.addEventListener('click', function (e) {
-      if (window.__v714IgnoreClick) { window.__v714IgnoreClick = false; return; }
-      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      if (zoneInterdite(e.target)) return;
-      var sel = window.getSelection();
-      if (sel && !sel.isCollapsed && String(sel).trim()) return;
-      var mot = motDepuisElement(e.target) || motAuPoint(e.clientX, e.clientY);
-      if (mot && mot.length >= 2) ouvrirMot(mot, { left: e.clientX, top: e.clientY });
-    }, false);
+    /* v717 — CLIC SIMPLE SUPPRIMÉ. Il ouvrait la fiche sur des libellés
+       d'interface (« ARCHIVES ») dont le nœud texte est isolé. Les audits
+       fiables de tous les contrôles cliquables seraient fragiles : on garde
+       uniquement le double-clic et le bouton 🧠 de la bulle. */
     document.addEventListener('dblclick', function (e) {
       if (zoneInterdite(e.target)) return;
       var sel = window.getSelection(), mot = '';
