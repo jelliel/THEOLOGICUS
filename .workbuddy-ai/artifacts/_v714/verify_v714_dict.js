@@ -644,9 +644,13 @@ const SEMER = (args) => {
     return r;
   }, MOT4);
   const duree = Date.now() - t1;
-  ok('double-clic servi par le cache sans second appel, en < 300 ms',
+  /* Le seuil est LARGE à dessein : la preuve du cache est `appels === 1`
+     (aucun aller-retour réseau), pas la latence. Sous charge de shard, 180 ms
+     local devient facilement 800 ms — et un banc qui rougit sur la charge
+     bloque la publication sans qu'aucune régression n'existe. */
+  ok('double-clic servi par le cache sans second appel (aucun aller-retour)',
      apres.on && apres.mot.toLowerCase() === MOT4 && apres.source === 'cache' &&
-     apres.appels === 1 && duree < 300,
+     apres.appels === 1 && duree < 1500,
      JSON.stringify(apres) + ' duree=' + duree + 'ms');
 
   /* ── survol sans modèle IA : aucun rejet non géré (régression v716) ── */

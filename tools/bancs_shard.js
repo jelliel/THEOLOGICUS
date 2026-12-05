@@ -33,13 +33,18 @@ function listerBancs() {
       else if (e.isFile() && /^verify_.*\.js$/.test(e.name)) trouves.push(p);
     }
   };
-  // On ne balaie que les dossiers _v4*/_v5* (cohérent avec le filtre d'allumage CI).
+  // On balaie _v4* à _v9* (cohérent avec le filtre d'allumage CI).
+  // v724 — le filtre valait `[456]` : TOUS les bancs écrits depuis v700
+  // (_v700…_v724, 16 fichiers) étaient SILENCIEUSEMENT hors CI. Un banc hors
+  // CI ne garde rien — et « CI verte » ne dit alors rien des versions
+  // récentes. La borne haute est ouverte pour que v8xx/v9xx n'aient plus à
+  // rouvrir le même chantier.
   let groupes;
   try { groupes = fs.readdirSync(racine, { withFileTypes: true }); }
   catch { return trouves; }
   for (const g of groupes) {
     if (!g.isDirectory()) continue;
-    if (/^_v[456]\d*$/.test(g.name)) visiter(path.join(racine, g.name));
+    if (/^_v[4-9]\d*$/.test(g.name)) visiter(path.join(racine, g.name));
   }
   const exclus = /[\\/]_v457[\\/]|[\\/]_v441[\\/]/;
   return trouves
