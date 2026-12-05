@@ -18,7 +18,7 @@
       paragraphe). Il refuse maintenant tout élément de plus d'un mot. */
 (function () {
   'use strict';
-  var VERSION = 720;
+  var VERSION = 721;
   var LS_CACHE = 'theo_v714_dict';
   var CACHE = {};
   try { CACHE = JSON.parse(localStorage.getItem(LS_CACHE) || '{}') || {}; } catch (e) { CACHE = {}; }
@@ -28,9 +28,18 @@
   var ARABE = /[\u0600-\u06FF]/;
   /* v717 — élargi après le faux positif « ARCHIVES » : les libellés
      d'interface ne sont pas toujours dans un <button> sémantique. */
+  /* 🔴 v721 — NE JAMAIS filtrer par SOUS-CHAÎNE de classe ici.
+     `[class*="tab"]` correspondait à `.has-table` (« has-tab-le ») : toute
+     réponse contenant un TABLEAU devenait une zone interdite, et le clic sur
+     un mot y était refusé. Mesuré sur `div.message.assistant.has-table` →
+     `matches('[class*="tab"]') === true`. Même piège latent avec
+     `[class*="nav"]` et `.canvas`.
+     On s'appuie donc sur la SÉMANTIQUE : les onglets, menus et barres sont des
+     `<button>`, des `<a>` ou portent `role="tab|menu|navigation"` — tous déjà
+     couverts par `[role]`. */
   var INTERDIT = 'a,button,input,textarea,select,[contenteditable="true"],[role],' +
     '#atc-bubble,#v714-card,#theo-lex-modal,.v713-modal,.v711-modal,' +
-    '#archives-panel,#v159-media-panel,[class*="menu"],[class*="nav"],[class*="tab"],' +
+    '#archives-panel,#v159-media-panel,' +
     '[data-tab],[data-no-dict],' +
     /* v719 — le libellé « 📚 Lexique : » qui précède une pastille de glossaire
        est un nœud texte d'UN mot : il se définissait lui-même (« Lexique »).

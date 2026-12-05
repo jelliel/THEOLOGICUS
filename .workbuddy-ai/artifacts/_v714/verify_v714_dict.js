@@ -32,6 +32,9 @@ const SEMER = (args) => {
   const c = document.createElement('div'); c.className = 'message-content'; c.id = 'mc-' + d.dataset.msgId;
   const p = document.createElement('p'); p.textContent = args.texte;
   c.appendChild(p); d.appendChild(lab); d.appendChild(c); wrap.appendChild(d);
+  /* Les messages s'empilent : sans recentrage, la cible finit sous le pli et
+     le clic à ces coordonnées ne touche plus le bon mot. */
+  try { d.scrollIntoView({ block: 'center' }); } catch (e) {}
   const noeud = p.firstChild;
   const i = args.texte.indexOf(args.mot);
   const r = document.createRange(); r.setStart(noeud, i); r.setEnd(noeud, i + args.mot.length);
@@ -367,6 +370,70 @@ const SEMER = (args) => {
   ok('double-clic sur un bouton n\'ouvre pas la fiche (zone interdite)',
      !surBouton.on || surBouton.mot.toLowerCase() !== MOT3, JSON.stringify(surBouton));
 
+  /* ═══════════ v721 — LA RÉGRESSION QUI A COÛTÉ TROIS VERSIONS ═══════════
+     `[class*="tab"]` correspondait à `.has-table` : toute réponse contenant un
+     TABLEAU devenait une zone interdite. Le banc ne semait que des paragraphes,
+     donc il ne pouvait pas le voir. On sème maintenant un vrai message à
+     tableau, comme l'app les produit. */
+  await page.evaluate(() => {
+    window.__v714Dict.close();
+    const old = document.getElementById('v721-msg'); if (old) old.remove();
+    const wrap = document.getElementById('chat-container');
+    const d = document.createElement('div');
+    d.className = 'message assistant msg-enter has-table';
+    d.id = 'v721-msg'; d.dataset.msgId = String(Date.now());
+    const c = document.createElement('div'); c.className = 'message-content'; c.id = 'mc-' + d.dataset.msgId;
+    c.innerHTML = '<p>Le mot tabellev721 apparaît dans un message qui contient un tableau.</p>'
+      + '<table class="md-table"><thead><tr><th>Concile</th><th>Année</th></tr></thead>'
+      + '<tbody><tr><td>Nicée</td><td>325</td></tr></tbody></table>';
+    d.appendChild(c); wrap.appendChild(d);
+  });
+  await page.waitForTimeout(900);
+  const cTable = await page.evaluate(() => {
+    const p = document.querySelector('#v721-msg .message-content p');
+    const i = p.textContent.indexOf('tabellev721');
+    const r = document.createRange(); r.setStart(p.firstChild, i); r.setEnd(p.firstChild, i + 11);
+    const rb = r.getBoundingClientRect();
+    const msg = document.getElementById('v721-msg');
+    return { x: rb.left + rb.width / 2, y: rb.top + rb.height / 2,
+      classe: msg.className, refuséAvant: msg.matches('[class*="tab"]') };
+  });
+  await page.mouse.dblclick(cTable.x, cTable.y);
+  await page.waitForTimeout(600);
+  const resTable = await page.evaluate(() => {
+    const card = document.getElementById('v714-card');
+    return { on: card.classList.contains('on'), mot: card.dataset.mot };
+  });
+  ok('un message contenant un TABLEAU (.has-table) n\'est plus une zone interdite (v721)',
+     cTable.refuséAvant === true && resTable.on && /tabellev721/i.test(String(resTable.mot || '')),
+     JSON.stringify({ classe: cTable.classe, refuséParAncienSelecteur: cTable.refuséAvant, resultat: resTable }));
+
+  /* Et un vrai onglet reste protégé (role="tab"). */
+  const onglet = await page.evaluate(() => {
+    window.__v714Dict.close();
+    const t = document.createElement('div');
+    t.id = 'v721-onglet'; t.setAttribute('role', 'tab'); t.textContent = 'Concordance';
+    t.style.cssText = 'position:fixed;left:120px;top:200px;padding:8px;z-index:5';
+    document.body.appendChild(t);
+    const r = t.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await page.waitForTimeout(600);
+  await page.mouse.dblclick(onglet.x, onglet.y);
+  await page.waitForTimeout(400);
+  const resOnglet = await page.evaluate(() => {
+    const c = document.getElementById('v714-card');
+    return { on: c.classList.contains('on'), mot: c.dataset.mot };
+  });
+  ok('un vrai onglet (role="tab") reste une zone interdite (v721)',
+     !resOnglet.on || !/^concordance$/i.test(String(resOnglet.mot || '')), JSON.stringify(resOnglet));
+  await page.evaluate(() => {
+    const m = document.getElementById('v721-msg'); if (m) m.remove();
+    const o = document.getElementById('v721-onglet'); if (o) o.remove();
+    window.__v714Dict.close();
+  });
+  await page.waitForTimeout(400);
+
   /* ═══════════ v719 — ROBUSTESSE DU DÉCLENCHEUR ═══════════
      Trois hôtes différents doivent ouvrir la fiche :
      A. double-clic LENT (600 ms) : au-delà de l'ancien seuil de 450 ms mais
@@ -487,7 +554,7 @@ const SEMER = (args) => {
       header: document.querySelectorAll('.header-controls [id^="v714"]').length };
   });
   ok('panneau 🩺 : bloc « Dictionnaire au double-clic » présent, rien dans le header (v720)',
-     diagPan.panneau && diagPan.bloc && /v720/.test(diagPan.texte || '') && diagPan.header === 0,
+     diagPan.panneau && diagPan.bloc && /v721/.test(diagPan.texte || '') && diagPan.header === 0,
      JSON.stringify(diagPan));
   await page.evaluate(() => { if (window.__v507Diag && window.__v507Diag.fermer) window.__v507Diag.fermer(); });
 
