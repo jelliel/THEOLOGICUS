@@ -11,6 +11,8 @@
   var CACHE = {};
   try { CACHE = JSON.parse(localStorage.getItem(LS_CACHE) || '{}') || {}; } catch (e) { CACHE = {}; }
   var token = 0;
+  var EN_COURS = {};        // déduplication : survol + clic + double-clic = 1 appel
+  var PREFETCH = { timer: null, mot: '' };
   var ARABE = /[\u0600-\u06FF]/;
   var INTERDIT = 'a,button,input,textarea,select,[contenteditable="true"],#atc-bubble,#v714-card,#theo-lex-modal,.v713-modal,.v711-modal,[data-no-dict]';
 
@@ -25,7 +27,7 @@
   function cachePut(mot, entree) {
     CACHE[cle(mot)] = Object.assign({}, entree);
     var k = Object.keys(CACHE);
-    if (k.length > 200) k.slice(0, k.length - 200).forEach(function (x) { delete CACHE[x]; });
+    if (k.length > 500) k.slice(0, k.length - 500).forEach(function (x) { delete CACHE[x]; });
     try { localStorage.setItem(LS_CACHE, JSON.stringify(CACHE)); } catch (e) {}
   }
   function cfgActif() {
@@ -100,7 +102,10 @@
       'les clés : langue, forme, translitteration, definition, etymologie, racine, usage, references. ' +
       'Sois précis, concis, et signale une incertitude dans definition si besoin. ' +
       'Ne mets aucun commentaire hors JSON.';
-    var txt = String(await window.callLLM(cfg, [{ role: 'user', content: prompt }], { temperature: 0.15 }) || '');
+    /* v716 — réponse courte et bornée : on veut 8 champs JSON, pas une
+       dissertation. max_tokens évite que le modèle remplisse son budget. */
+    var txt = String(await window.callLLM(cfg, [{ role: 'user', content: prompt }],
+      { temperature: 0.1, max_tokens: 320 }) || '');
     var o = extraireJson(txt);
     return {
       mot: mot, langue: o.langue || '', forme: o.forme || mot,
@@ -110,16 +115,34 @@
     };
   }
 
-  async function entry(mot) {
+  function entry(mot) {
     var m = String(mot || '').trim();
-    if (!m) throw new Error('Mot vide');
-    var cache = cacheGet(m);
-    if (cache) { cache.source = 'cache'; return cache; }
-    var local = localEntry(m);
-    if (local) return local;
-    var ai = await aiEntry(m);
-    cachePut(m, ai);
-    return ai;
+    if (!m) return Promise.reject(new Error('Mot vide'));
+    var k = cle(m);
+    /* Survol, clic et double-clic peuvent viser le même mot dans la même
+       seconde : une seule requête, plusieurs await dessus. */
+    if (EN_COURS[k]) return EN_COURS[k];
+    var p = (async function () {
+      var cache = cacheGet(m);
+      if (cache) { cache.source = 'cache'; return cache; }
+      var local = localEntry(m);
+      if (local) return local;
+      var ai = await aiEntry(m);
+      cachePut(m, ai);
+      return ai;
+    })();
+    EN_COURS[k] = p;
+    try { p.finally(function () { delete EN_COURS[k]; }); } catch (e) {}
+    return p;
+  }
+  function prefetch(mot) {
+    var m = String(mot || '').trim();
+    if (m.length < 3 || cacheGet(m) || localEntry(m)) return;
+    PREFETCH.mot = m;
+    clearTimeout(PREFETCH.timer);
+    PREFETCH.timer = setTimeout(function () {
+      try { entry(m); } catch (e) {}
+    }, 120);
   }
 
   function css() {
@@ -265,6 +288,16 @@
   function installer() {
     if (window.__v714Installe) return;
     window.__v714Installe = true;
+    /* Préchauffage : sur desktop le survol précède toujours le clic. Le mot
+       est déjà en cache quand la fiche s'ouvre -> affichage immédiat. */
+    document.addEventListener('mouseover', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (zoneInterdite(e.target)) return;
+      var sel = window.getSelection();
+      if (sel && !sel.isCollapsed && String(sel).trim()) return;
+      var mot = motDepuisElement(e.target);
+      if (mot) prefetch(mot);
+    }, false);
     document.addEventListener('click', function (e) {
       if (window.__v714IgnoreClick) { window.__v714IgnoreClick = false; return; }
       if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -295,6 +328,8 @@
     close: close,
     motAuPoint: motAuPoint,
     motDepuisElement: motDepuisElement,
+    prefetch: prefetch,
+    enCours: function () { return Object.keys(EN_COURS).length; },
     cache: function () { return CACHE; }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installer);

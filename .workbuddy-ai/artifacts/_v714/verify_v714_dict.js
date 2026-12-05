@@ -151,6 +151,64 @@ function ok(nom, cond, detail) {
      JSON.stringify(drag));
 
   await page.waitForTimeout(700);
+  /* v716 — préchargement au survol : la définition doit être en cache
+     AVANT le clic, et l'appel IA doit rester unique et borné. */
+  const motRapide = 'rapide716' + Date.now();
+  await page.evaluate((m) => {
+    const D = window.__v714Dict;
+    D.close();
+    try {
+      state.keys = state.keys || {}; state.keys.mistral = 'sk-test'; state.apiKey = 'sk-test';
+      state.model = (typeof MODELS !== 'undefined' && MODELS[0]) ? MODELS[0].id : 'mistral-small-latest';
+    } catch (e) {}
+    window.__v714VraiLLM = window.callLLM;
+    window.__v714Appels = [];
+    window.callLLM = async function (cfg, msgs, opts) {
+      window.__v714Appels.push(opts);
+      await new Promise(r => setTimeout(r, 120));
+      return JSON.stringify({ langue: 'latin', forme: m, definition: 'définition préchargée',
+        etymologie: 'lat. rapidus', racine: '—', usage: 'banc', references: '—' });
+    };
+    const p = document.createElement('div');
+    p.id = 'v714-fast'; p.textContent = m;
+    p.style.cssText = 'position:fixed;left:100px;top:260px;padding:6px;z-index:1';
+    document.body.appendChild(p);
+    p.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  }, motRapide);
+  await page.waitForTimeout(450);
+  const avantClic = await page.evaluate((m) => ({
+    appels: window.__v714Appels.length,
+    cache: !!window.__v714Dict.cache()[m.toLowerCase()],
+    opts: window.__v714Appels[0] || null,
+    keys: Object.keys(window.__v714Dict.cache()).slice(-5),
+    enCours: (window.__v714Dict.enCours ? window.__v714Dict.enCours() : -1)
+  }), motRapide);
+  const t0 = Date.now();
+  await page.evaluate((m) => {
+    const p = document.getElementById('v714-fast');
+    p.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, clientX: 108, clientY: 268 }));
+  }, motRapide);
+  await page.waitForTimeout(90);
+  const apresClic = await page.evaluate((m) => {
+    const c = document.getElementById('v714-card');
+    const r = { mot: c.dataset.mot, on: c.classList.contains('on'),
+      source: (c.textContent.match(/local-arabe|local|cache|ia/) || [''])[0],
+      appels: window.__v714Appels.length };
+    window.callLLM = window.__v714VraiLLM;
+    return r;
+  }, motRapide);
+  const duree = Date.now() - t0;
+  ok('survol précharge la définition avant le clic',
+     avantClic.appels === 1 && avantClic.cache === true, JSON.stringify(avantClic));
+  ok('appel IA borné (temperature 0.1, max_tokens 320)',
+     !!avantClic.opts && avantClic.opts.temperature === 0.1 && avantClic.opts.max_tokens === 320,
+     JSON.stringify(avantClic.opts));
+  ok('clic servi par le cache sans second appel, en < 300 ms',
+     apresClic.on && apresClic.mot === motRapide && apresClic.source === 'cache' &&
+     apresClic.appels === 1 && duree < 300,
+     JSON.stringify(apresClic) + ' duree=' + duree + 'ms');
+
+  await page.waitForTimeout(700);
   await page.evaluate(() => {
     document.getElementById('v714-card').classList.remove('on');
     const p = document.createElement('div');
