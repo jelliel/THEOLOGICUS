@@ -141,7 +141,13 @@
     PREFETCH.mot = m;
     clearTimeout(PREFETCH.timer);
     PREFETCH.timer = setTimeout(function () {
-      try { entry(m); } catch (e) {}
+      /* Le préchargement est best-effort : sans clé IA, entry() REJETTE.
+         Un catch est obligatoire sinon chaque survol pollue les bancs
+         d'erreurs JS non gérées (CI v716 rouge sur 5 shards). */
+      try {
+        var p = entry(m);
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (e) {}
     }, 120);
   }
 

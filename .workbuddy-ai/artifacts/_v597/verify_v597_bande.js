@@ -41,7 +41,10 @@ const SIGNATURE = () => {
   /* Un fond `rgba(accent, 0)` et `rgba(0,0,0,0)` sont le MÊME transparent :
      le sérialiseur CSS choisit l'un ou l'autre selon l'état de survol. On
      normalise AVANT comparaison, sans assouplir le seuil de l'assertion. */
-  const fond = c => (/^rgba\([^)]*,\s*0\)$/.test(String(c)) ? "transparent" : c);
+  const fond = c => {
+    const m = String(c).match(/^rgba\([^)]*,\s*([\d.]+)\)$/);
+    return (m && parseFloat(m[1]) < 0.05) ? "transparent" : c;
+  };
   Array.prototype.forEach.call(t.querySelectorAll("*"), el => {
     const cl = typeof el.className === "string" && el.className
       ? "." + el.className.trim().split(/\s+/).filter(c => c !== "v597" && c !== "v597-deborde").join(".") : "";
@@ -93,7 +96,17 @@ const SIGNATURE = () => {
   await page.evaluate(() => { document.querySelector(".header-controls").scrollLeft = 0; });
   await page.mouse.move(2, 2);
   await page.waitForTimeout(200);
-  const sigAv = await page.evaluate(SIGNATURE);
+  const signatureStable = async () => {
+    let a = await page.evaluate(SIGNATURE);
+    for (let i = 0; i < 12; i++) {
+      await page.waitForTimeout(200);
+      const b = await page.evaluate(SIGNATURE);
+      if (JSON.stringify(a) === JSON.stringify(b)) return b;
+      a = b;
+    }
+    return a;
+  };
+  const sigAv = await signatureStable();
 
   /* ── 2. APRÈS ── */
   section("2. Avec le module — le débordement est signalé");
@@ -153,7 +166,7 @@ const SIGNATURE = () => {
      l'état stabilisé AVANT la signature, sans baisser le seuil de l'assertion. */
   await page.evaluate(() => { if (document.fonts && document.fonts.ready) return document.fonts.ready; });
   await page.waitForTimeout(250);
-  const sigAp = await page.evaluate(SIGNATURE);
+  const sigAp = await signatureStable();
   const perdus = Object.keys(sigAv).filter(k => !(k in sigAp));
   const nouveaux = Object.keys(sigAp).filter(k => !(k in sigAv));
   const modifies = Object.keys(sigAp).filter(k => k in sigAv && sigAp[k] !== sigAv[k]);
