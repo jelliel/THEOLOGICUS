@@ -1,0 +1,29 @@
+
+■ 1. Contrôle négatif — sans le module, aucun signal
+   sans module : scrollW 1049 / clientW 534 → reste 515 px
+  [OK]    la bande déborde bien (le défaut est réel) — reste = 515 px
+  [OK]    aucun pseudo-élément de signal — content = none
+  [OK]    aucune classe de débordement — classe = false
+  [OK]    la molette verticale faisait DÉJÀ défiler la bande (natif — aucun JS requis) — scrollLeft = 400
+
+■ 2. Avec le module — le débordement est signalé
+  [OK]    un dégradé de bord est posé — content = ""
+  [OK]    il est VISIBLE quand il reste du contenu — {"classe":true,"op":1}
+
+■ 3. Le signal s'efface une fois au bout
+  [OK]    au bout, le dégradé s'efface — {"reste":0,"classe":false}
+
+■ 4. Grand écran — pas de débordement, donc pas de signal
+  [OK]    aucun débordement — largeur=1983 reste = 0 px
+  [OK]    aucun signal affiché — {"classe":false,"op":0}
+
+■ 5. A/B — rien déplacé, perdu ou restylé
+  [OK]    aucun élément perdu dans la barre
+  [OK]    aucun élément apparu
+  [OK]    seul .v6-grp change, et seulement de position (ancrage du dégradé) — modifiés : DIV.v6-grp [rgb(234, 244, 255)|transparent|16px|582.516px|30px|static] -> [rgb(234, 244, 255)|transparent|16px|582.516px|30px|relative]
+  [OK]    l'ORDRE des 12 contrôles d'origine est inchangé (ajouts dynamiques ignorés, aucun déplacé) — open-palette,model-select,open-gsearch,open-diag,open-rapid,open-corbeille,open-presets,v155-atelier,agent-select,v159-media-wrap,context-meter,auto-save-indicator,open-pdfcraft,v598-plus
+
+■ 6. Propreté
+  [OK]    aucune erreur JavaScript
+
+RESULTAT : 14/14

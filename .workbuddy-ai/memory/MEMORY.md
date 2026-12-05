@@ -47,6 +47,13 @@
 - 🔴 Un banc qui échoue une fois puis passe n'est pas « flaky à ignorer » : le rejouer pour trouver la condition.
 - `page.evaluate(fn, arg)` : UN SEUL argument ; helpers définis dans l'IIFE.
 
+- 🔴 Un banc qui `dispatchEvent` sur une sonde ne teste PAS l'app : sans `adminLogin`, `#auth-overlay` (z=999999) couvre la page, et un `<div>` mono-mot n'a rien d'un paragraphe. v714 : 16/16 verts sur une fonction morte (v718). Toujours : session ouverte + message semé + `page.mouse`.
+- 🔴 `offsetHeight` est PLAFONNÉ par le `max-height` courant : mesurer `scrollHeight` pour la hauteur réelle avant de placer un panneau, sinon il grandit après coup et repasse sur ce qu'il devait éviter (mot 691-709, carte 460-886).
+- 🔴 `dblclick` n'est pas émis par tous les hôtes (WebView Android, pywebview). Un déclencheur « double-clic » se détecte à la main sur `pointerup` (450 ms, 8 px, souris/pen) ; garder `dblclick` en secours avec un garde anti-doublon.
+
+- 🔴 **NE JAMAIS filtrer une zone par SOUS-CHAÎNE de classe.** `[class*="tab"]` correspond à `.has-table` (« has-TAB-le ») : toute réponse contenant un TABLEAU devenait une zone interdite, et le double-clic sur un mot y était refusé — trois versions de cécité (v717→v721). Même piège : `[class*="nav"]` correspond à `.canvas`. Filtrer par SÉMANTIQUE (`button`, `a`, `[role="tab"]`) ou par jeton exact (`[class~="tab"]`), jamais par sous-chaîne.
+- 🔴 Un banc qui ne sème que des paragraphes ne peut pas voir cette classe de bug : semer un message AVEC TABLEAU (`.has-table`), comme l'app en produit.
+
 ## Stockage / environnement
 - IDB `THEOLOGICUS_AI_DB` canonique ; localStorage filet 5 Mo. WebView (exe/APK) ne télécharge pas les blob URL → export serveur `/save-data`.
 - 🔴 `git push` BLOQUE >5 min ici (GCM du PortableGit, invite dans le bac à sable) → timeout 124, sortie vide. La recette `git credential fill` ne prime RIEN (fichier vide). Ce QUI MARCHE, vérifié : `TOKEN=$(gh auth token)` puis `git -c credential.helper= -c http.extraheader="Authorization: Basic $(printf '%s' "x-access-token:$TOKEN" | base64 -w0)" push origin main` → 7 s. `cmd | tail` renvoie le code de `tail` → fichier + `$?`.

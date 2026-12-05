@@ -1,0 +1,40 @@
+const path = require('path');
+const { chromium } = require('playwright');
+const RACINE = path.resolve(process.env.BENCH_ROOT || path.resolve(__dirname, '../../..'));
+const H = require(path.join(RACINE, 'tools', 'bench_common.js'));
+const HTML = 'file:///' + path.join(RACINE, 'THEOLOGICUS.html').replace(/\\/g, '/');
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.addInitScript(() => { try { localStorage.setItem('theologicus_wizard_skipped','1'); localStorage.setItem('theo_sync_on_v1','0'); } catch(e){} });
+  await page.goto(HTML, { waitUntil: 'domcontentloaded', timeout: 180000 });
+  await H.adminLogin(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !!window.__v714Dict, null, { timeout: 60000 });
+  await page.waitForTimeout(1500);
+  const c = await page.evaluate(() => {
+    const wrap = document.getElementById('chat-container');
+    const d = document.createElement('div');
+    d.className = 'message assistant'; d.dataset.msgId = String(Date.now());
+    const c = document.createElement('div'); c.className='message-content'; c.id='mc-'+d.dataset.msgId;
+    const p = document.createElement('p');
+    p.textContent = "L'abaissement volontaire du Christ structure la christologie ancienne.";
+    c.appendChild(p); d.appendChild(c); wrap.appendChild(d);
+    const i = p.textContent.indexOf('abaissement');
+    const r = document.createRange(); r.setStart(p.firstChild, i); r.setEnd(p.firstChild, i + 11);
+    const rb = r.getBoundingClientRect();
+    return { x: rb.left + rb.width/2, y: rb.top + rb.height/2 };
+  });
+  await page.waitForTimeout(700);
+  await page.mouse.dblclick(c.x, c.y);
+  await page.waitForTimeout(700);
+  await page.evaluate(() => { window.__v714Dict.close(); if (window.__v507Diag) window.__v507Diag.ouvrir(); });
+  await page.waitForTimeout(2200);
+  const t = await page.evaluate(() => {
+    const b = document.getElementById('v714-diag');
+    return b ? b.textContent.replace(/\s+/g, ' ').trim() : 'BLOC ABSENT';
+  });
+  console.log('bloc diagnostic :', t);
+  await page.screenshot({ path: path.join(__dirname, 'shot_diag.png') });
+  await browser.close();
+})();

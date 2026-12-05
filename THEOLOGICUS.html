@@ -75521,7 +75521,7 @@ body.theo-read #atc-nav-bar{display:none !important}
       paragraphe). Il refuse maintenant tout élément de plus d'un mot. */
 (function () {
   'use strict';
-  var VERSION = 722;
+  var VERSION = 723;
   var LS_CACHE = 'theo_v714_dict';
   var CACHE = {};
   try { CACHE = JSON.parse(localStorage.getItem(LS_CACHE) || '{}') || {}; } catch (e) { CACHE = {}; }
@@ -75674,6 +75674,36 @@ body.theo-read #atc-nav-bar{display:none !important}
     throw new Error('JSON illisible');
   }
 
+  function sansAccent(x) {
+    try { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    catch (e) { return String(x || '').toLowerCase(); }
+  }
+  function nettoieTexte(txt) {
+    return sansFence(txt)
+      /* Retire l'amorce du type « Voici la définition : » (elle n'apporte rien). */
+      .replace(/^(voici|r[ée]ponse|r[ée]sultat|d[ée]finition)[^:\n]{0,40}:\s*/i, '')
+      /* Léger nettoyage markdown : la fiche est du texte, pas du HTML. */
+      .replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*]\s+/gm, '· ')
+      .replace(/\n{3,}/g, '\n\n').trim();
+  }
+  /* Lit un texte étiqueté « Définition : … » en champs de fiche. */
+  function extraireChamps(txt) {
+    var out = {}, m;
+    var re = /(d[ée]finition|[ée]tymologie|langue|racine|usage|r[ée]f[ée]rences|translitt[ée]ration)\s*:\s*([^\n]+)/gi;
+    while ((m = re.exec(String(txt || '')))) {
+      var k = sansAccent(m[1]).replace(/[^a-z]/g, '');
+      out[k] = (out[k] ? out[k] + ' ' : '') + m[2].trim();
+    }
+    return { definition: out.definition || '', etymologie: out.etymologie || '',
+      langue: out.langue || '', racine: out.racine || '', usage: out.usage || '',
+      references: out.references || '', translitteration: out.translitteration || '' };
+  }
+  async function demandeIA(cfg, prompt, maxTokens) {
+    var brut = await window.callLLM(cfg, [{ role: 'user', content: prompt }],
+      { temperature: 0.1, max_tokens: maxTokens });
+    return (brut && typeof brut === 'object') ? JSON.stringify(brut) : String(brut == null ? '' : brut).trim();
+  }
+
   async function aiEntry(mot) {
     var cfg = cfgActif();
     if (!cfg || !cfg.apiKey) throw new Error('Aucun modèle IA configuré');
@@ -75683,13 +75713,16 @@ body.theo-read #atc-nav-bar{display:none !important}
       'Ne mets aucun commentaire hors JSON.';
     /* v716 — réponse courte et bornée : on veut 8 champs JSON, pas une
        dissertation. max_tokens évite que le modèle remplisse son budget. */
-    var brut = await window.callLLM(cfg, [{ role: 'user', content: prompt }],
-      { temperature: 0.1, max_tokens: 320 });
-    var txt = (brut && typeof brut === 'object') ? JSON.stringify(brut) : String(brut == null ? '' : brut);
+    /* v723 — trois tentatives, de la plus riche à la plus modeste.
+       Vécu : « ⚠ réponse vide ». `callLLM` renvoie bien une chaîne ; c'est le
+       MODÈLE qui n'a rien rendu — un modèle de raisonnement consomme les 320
+       jetons en réflexion et rend un contenu vide. On redemande alors en texte
+       étiqueté, avec plus de budget, avant d'abandonner. */
+    var t1 = await demandeIA(cfg, prompt, 320);
     var o = null;
-    try { o = extraireJson(txt); } catch (e) { o = null; }
+    if (t1) { try { o = extraireJson(t1); } catch (e) { o = null; } }
     if (Array.isArray(o)) o = o[0];
-    DIAGN.ia = { json: !!(o && typeof o === 'object'), taille: txt.length, debut: txt.slice(0, 90) };
+    DIAGN.ia = { json: !!(o && typeof o === 'object'), taille: t1.length, debut: t1.slice(0, 90) };
     if (o && typeof o === 'object' && (o.definition || o.forme || o.etymologie)) {
       return {
         mot: mot, langue: o.langue || '', forme: o.forme || mot,
@@ -75698,17 +75731,32 @@ body.theo-read #atc-nav-bar{display:none !important}
         usage: o.usage || '', references: o.references || '', source: 'ia'
       };
     }
-    /* Repli : le modèle a répondu en prose. On affiche sa réponse telle quelle
-       plutôt qu'une erreur — c'est ce que l'utilisateur est venu chercher. */
-    var prose = sansFence(txt)
-      /* Retire l'amorce du type « Voici la définition : » (elle n'apporte rien). */
-      .replace(/^(voici|r[ée]ponse|r[ée]sultat|d[ée]finition)[^:\n]{0,40}:\s*/i, '')
-      /* Léger nettoyage markdown : la fiche est du texte, pas du HTML. */
-      .replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*]\s+/gm, '· ')
-      .replace(/\n{3,}/g, '\n\n').trim();
-    if (!prose) throw new Error('réponse vide');
-    return { mot: mot, langue: '', forme: mot, translitteration: '', definition: prose,
-      etymologie: '', racine: '', usage: '', references: '', source: 'ia · texte' };
+    /* Repli 1 : le modèle a répondu en prose. On affiche sa réponse telle
+       quelle plutôt qu'une erreur — c'est ce que l'utilisateur est venu
+       chercher. */
+    var prose = nettoieTexte(t1);
+    if (prose) {
+      return { mot: mot, langue: '', forme: mot, translitteration: '', definition: prose,
+        etymologie: '', racine: '', usage: '', references: '', source: 'ia · texte' };
+    }
+    /* Repli 2 : réponse vide (ou illisible). Demande minimale, texte étiqueté,
+       budget plus large — un modèle de raisonnement a besoin de place. */
+    var t2 = await demandeIA(cfg,
+      'Définis le mot « ' + mot + ' » en français. Réponds en 4 lignes maximum, au format exact :\n'
+      + 'Définition : ...\nÉtymologie : ...\nLangue : ...\nRacine : ...\nAucun commentaire, aucun raisonnement.',
+      600);
+    DIAGN.ia = { json: false, taille: t2.length, debut: t2.slice(0, 90) };
+    var ch = extraireChamps(t2);
+    if (ch.definition || ch.etymologie) {
+      ch.mot = mot; ch.forme = mot; ch.source = 'ia · texte';
+      return ch;
+    }
+    var prose2 = nettoieTexte(t2);
+    if (prose2) {
+      return { mot: mot, langue: '', forme: mot, translitteration: '', definition: prose2,
+        etymologie: '', racine: '', usage: '', references: '', source: 'ia · texte' };
+    }
+    throw new Error('Le modèle n\'a rien renvoyé (deux tentatives). Choisissez un modèle plus direct, sans raisonnement, dans PARAMÈTRES.');
   }
 
   function entry(mot) {
@@ -76174,6 +76222,7 @@ body.theo-read #atc-nav-bar{display:none !important}
   setTimeout(installer, 900);
 })();
 </script>
+
 
 
 

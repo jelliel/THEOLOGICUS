@@ -1,0 +1,1196 @@
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 7 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* bancs (3) (ID 145592527398)
+* bancs (2) (ID 145592527453)
+* bancs (0) (ID 145592527454)
+* bancs (4) (ID 145592527457)
+* bancs (1) (ID 145592527459)
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 8 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* bancs (3) (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  * ffmpeg (banc d'assemblage)
+  * Playwright + Chromium
+  * Bancs (shard 3)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (2) (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 2)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (0) (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  * Playwright + Chromium
+  * Bancs (shard 0)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (4) (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 4)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (1) (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 1)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 9 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* bancs (3) (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 3)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (2) (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 2)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (0) (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 0)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (4) (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 4)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (1) (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 1)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 10 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* bancs (3) (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 3)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (2) (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 2)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (0) (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 0)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (4) (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 4)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (1) (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 1)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 11 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* bancs (3) (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 3)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (2) (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 2)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (0) (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 0)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (4) (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 4)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (1) (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 1)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 12 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* bancs (3) (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 3)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (2) (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 2)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+✓ bancs (0) in 4m54s (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 0)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* bancs (4) (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 4)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+* bancs (1) (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  * Bancs (shard 1)
+  * Publier les rapports de shard (artefact)
+  * Post Run actions/setup-python@v5
+  * Post Run actions/setup-node@v4
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 13 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (3) in 5m29s (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 3)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (2) in 5m43s (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 2)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (0) in 4m54s (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 0)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (4) in 5m52s (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 4)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (1) in 5m14s (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 1)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* bancs_gate (ID 145594070109)
+  ✓ Set up job
+  * Run actions/checkout@v4
+  * Récupérer les rapports de shard
+  * Agréger et publier le détail des échecs
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 15 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (3) in 5m29s (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 3)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (2) in 5m43s (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 2)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (0) in 4m54s (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 0)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (4) in 5m52s (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 4)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (1) in 5m14s (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 1)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs_gate in 23s (ID 145594070109)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Récupérer les rapports de shard
+  ✓ Agréger et publier le détail des échecs
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* windows (ID 145594186943)
+  ✓ Set up job
+  * Checkout
+  * Compute version from commit count
+  * Set up Python
+  * Install build dependencies
+  * Build exe (PyInstaller)
+  * Copy data files + version stamp
+  * Zip portable build into output/
+  * Build the Inno Setup installer
+  * Upload Windows artifacts
+  * Publish Windows build to GitHub Release
+  * Post Checkout
+* build (ID 145594186961)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up JDK 21
+  ✓ Set up Node.js
+  * Set up Android SDK (runner preinstalled — unify paths, accept licenses)
+  * Install npm dependencies
+  * Prepare web assets (mobile/www)
+  * Capacitor sync
+  * Decode signing keystore (optional)
+  * Build APKs
+  * Upload APK artifacts
+  * Copy APKs to output/
+  * Publish APK to GitHub Release
+  * Post Set up Node.js
+  * Post Set up JDK 21
+  * Post Checkout
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+bancs_gate: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 16 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (3) in 5m29s (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 3)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (2) in 5m43s (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 2)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (0) in 4m54s (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 0)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (4) in 5m52s (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 4)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (1) in 5m14s (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 1)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs_gate in 23s (ID 145594070109)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Récupérer les rapports de shard
+  ✓ Agréger et publier le détail des échecs
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* windows (ID 145594186943)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up Python
+  ✓ Install build dependencies
+  * Build exe (PyInstaller)
+  * Copy data files + version stamp
+  * Zip portable build into output/
+  * Build the Inno Setup installer
+  * Upload Windows artifacts
+  * Publish Windows build to GitHub Release
+  * Post Set up Python
+  * Post Checkout
+* build (ID 145594186961)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up JDK 21
+  ✓ Set up Node.js
+  ✓ Set up Android SDK (runner preinstalled — unify paths, accept licenses)
+  ✓ Install npm dependencies
+  ✓ Prepare web assets (mobile/www)
+  ✓ Capacitor sync
+  ✓ Decode signing keystore (optional)
+  * Build APKs
+  * Upload APK artifacts
+  * Copy APKs to output/
+  * Publish APK to GitHub Release
+  * Post Set up Node.js
+  * Post Set up JDK 21
+  * Post Checkout
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+bancs_gate: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 17 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (3) in 5m29s (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 3)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (2) in 5m43s (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 2)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (0) in 4m54s (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 0)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (4) in 5m52s (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 4)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (1) in 5m14s (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 1)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs_gate in 23s (ID 145594070109)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Récupérer les rapports de shard
+  ✓ Agréger et publier le détail des échecs
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* windows (ID 145594186943)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up Python
+  ✓ Install build dependencies
+  ✓ Build exe (PyInstaller)
+  ✓ Copy data files + version stamp
+  ✓ Zip portable build into output/
+  * Build the Inno Setup installer
+  * Upload Windows artifacts
+  * Publish Windows build to GitHub Release
+  * Post Set up Python
+  * Post Checkout
+* build (ID 145594186961)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up JDK 21
+  ✓ Set up Node.js
+  ✓ Set up Android SDK (runner preinstalled — unify paths, accept licenses)
+  ✓ Install npm dependencies
+  ✓ Prepare web assets (mobile/www)
+  ✓ Capacitor sync
+  ✓ Decode signing keystore (optional)
+  * Build APKs
+  * Upload APK artifacts
+  * Copy APKs to output/
+  * Publish APK to GitHub Release
+  * Post Set up Node.js
+  * Post Set up JDK 21
+  * Post Checkout
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+bancs_gate: .github#2
+
+Refreshing run status every 60 seconds. Press Ctrl+C to quit.
+
+* main Build Android APK · 47493854958
+Triggered via push about 18 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (3) in 5m29s (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 3)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (2) in 5m43s (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 2)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (0) in 4m54s (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 0)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (4) in 5m52s (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 4)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (1) in 5m14s (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 1)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs_gate in 23s (ID 145594070109)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Récupérer les rapports de shard
+  ✓ Agréger et publier le détail des échecs
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* windows (ID 145594186943)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up Python
+  ✓ Install build dependencies
+  ✓ Build exe (PyInstaller)
+  ✓ Copy data files + version stamp
+  ✓ Zip portable build into output/
+  * Build the Inno Setup installer
+  * Upload Windows artifacts
+  * Publish Windows build to GitHub Release
+  * Post Set up Python
+  * Post Checkout
+* build (ID 145594186961)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up JDK 21
+  ✓ Set up Node.js
+  ✓ Set up Android SDK (runner preinstalled — unify paths, accept licenses)
+  ✓ Install npm dependencies
+  ✓ Prepare web assets (mobile/www)
+  ✓ Capacitor sync
+  ✓ Decode signing keystore (optional)
+  ✓ Build APKs
+  ✓ Upload APK artifacts
+  ✓ Copy APKs to output/
+  ✓ Publish APK to GitHub Release
+  ✓ Post Set up Node.js
+  ✓ Post Set up JDK 21
+  * Post Checkout
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+bancs_gate: .github#2
+
+✓ main Build Android APK · 47493854958
+Triggered via push about 19 minutes ago
+
+JOBS
+✓ controles in 24s (ID 145592410594)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-python@v5
+  ✓ Run actions/setup-node@v4
+  ✓ Cohérence (assets, copie embarquée, modules)
+  ✓ Tests unitaires du cœur
+  ✓ Fumée structurale (retour < 2 min sur régression grossière)
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (3) in 5m29s (ID 145592527398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 3)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (2) in 5m43s (ID 145592527453)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 2)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (0) in 4m54s (ID 145592527454)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 0)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (4) in 5m52s (ID 145592527457)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 4)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs (1) in 5m14s (ID 145592527459)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run actions/setup-python@v5
+  ✓ ffmpeg (banc d'assemblage)
+  ✓ Playwright + Chromium
+  ✓ Bancs (shard 1)
+  ✓ Publier les rapports de shard (artefact)
+  ✓ Post Run actions/setup-python@v5
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ bancs_gate in 23s (ID 145594070109)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Récupérer les rapports de shard
+  ✓ Agréger et publier le détail des échecs
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ windows in 4m51s (ID 145594186943)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up Python
+  ✓ Install build dependencies
+  ✓ Build exe (PyInstaller)
+  ✓ Copy data files + version stamp
+  ✓ Zip portable build into output/
+  ✓ Build the Inno Setup installer
+  ✓ Upload Windows artifacts
+  ✓ Publish Windows build to GitHub Release
+  ✓ Post Set up Python
+  ✓ Post Checkout
+  ✓ Complete job
+✓ build in 4m3s (ID 145594186961)
+  ✓ Set up job
+  ✓ Checkout
+  ✓ Compute version from commit count
+  ✓ Set up JDK 21
+  ✓ Set up Node.js
+  ✓ Set up Android SDK (runner preinstalled — unify paths, accept licenses)
+  ✓ Install npm dependencies
+  ✓ Prepare web assets (mobile/www)
+  ✓ Capacitor sync
+  ✓ Decode signing keystore (optional)
+  ✓ Build APKs
+  ✓ Upload APK artifacts
+  ✓ Copy APKs to output/
+  ✓ Publish APK to GitHub Release
+  ✓ Post Set up Node.js
+  ✓ Post Set up JDK 21
+  ✓ Post Checkout
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+controles: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+bancs_gate: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5, actions/upload-artifact@v4, softprops/action-gh-release@v2. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+windows: .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-java@v4, actions/setup-node@v4, actions/upload-artifact@v4, softprops/action-gh-release@v2. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+build: .github#2
+
+! setup-java v4 is deprecated and will no longer receive updates. Please migrate to actions/setup-java@v5.
+build: .github#17
+

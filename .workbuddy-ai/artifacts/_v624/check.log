@@ -1,0 +1,15 @@
+========================================================================
+BANC v624 — FIGURES : MODE POSITIF (avec correctif)
+========================================================================
+  [info] figure rendue (applyShapes OK)
+  [mesure] PENDANT la rafale : saveChat=1 flushChatNow=1 applyMarks=0
+  [mesure] APRÈS la rafale (+800ms) : saveChat=2 flushChatNow=2 applyMarks=0
+  [OK]   saveChat borné pendant la rafale (≤2)  -- saveChat=1
+  [OK]   flushChatNow borné pendant la rafale (≤2)  -- flushChatNow=1
+  [OK]   saveChat total après rafale (1–3)  -- saveChat=2
+  [mesure] couleur persistée après recharge : #000063
+  [OK]   couleur finale persistée après recharge  -- attendu=#000063 lu=#000063
+  [OK]   aucune erreur de page  -- 
+========================================================================
+BANC RÉUSSI
+========================================================================

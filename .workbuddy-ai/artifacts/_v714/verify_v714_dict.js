@@ -589,10 +589,15 @@ const SEMER = (args) => {
     const p = document.getElementById('v507-diag');
     return { panneau: !!p && p.classList.contains('open'), bloc: !!bloc,
       texte: bloc ? bloc.textContent.replace(/\s+/g, ' ').slice(0, 220) : null,
+      /* la version affichée doit être CELLE DU MODULE CHARGÉ : une constante
+         en dur ici fait rougir le banc à chaque incrément (même faute qu'une
+         date en dur). */
+      version: window.__v714Dict.version,
       header: document.querySelectorAll('.header-controls [id^="v714"]').length };
   });
   ok('panneau 🩺 : bloc « Dictionnaire au double-clic » présent, rien dans le header (v720)',
-     diagPan.panneau && diagPan.bloc && /v722/.test(diagPan.texte || '') && diagPan.header === 0,
+     diagPan.panneau && diagPan.bloc && diagPan.texte.indexOf('v' + diagPan.version) >= 0
+     && diagPan.header === 0,
      JSON.stringify(diagPan));
   await page.evaluate(() => { if (window.__v507Diag && window.__v507Diag.fermer) window.__v507Diag.fermer(); });
 
@@ -654,6 +659,59 @@ const SEMER = (args) => {
     p.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
   });
   await page.waitForTimeout(700);
+
+  /* ── v723 — première réponse VIDE : la fiche doit se rabattre sur un
+        second appel au format étiqueté, jamais afficher « réponse vide ».
+        C'est la panne signalée : « La fiche s'ouvre mais ça me dit
+        "reponse vide" ». ── */
+  await page.evaluate(() => {
+    window.__v714Dict.close();
+    try {
+      state.keys = state.keys || {}; state.keys.mistral = 'sk-test'; state.apiKey = 'sk-test';
+      state.model = (typeof MODELS !== 'undefined' && MODELS[0]) ? MODELS[0].id : 'mistral-small-latest';
+    } catch (e) {}
+    window.__v714VraiLLM = window.callLLM;
+    window.__v714Appels723 = [];
+    /* Le doublure répond selon la QUESTION, pas selon le rang de l'appel :
+       le préchargement au survol consomme le premier appel, et compter les
+       appels faisait passer l'ANCIEN build au vert (le 2e appel recevait
+       déjà la bonne réponse). Ici, tout ce qui n'est pas la demande
+       « Définition : » rend du VIDE — exactement le modèle de raisonnement
+       qui vide son budget. */
+    window.callLLM = async function (cfg, msgs, opts) {
+      const p = JSON.stringify(msgs);
+      const etiquete = p.indexOf('Définition :') >= 0;
+      window.__v714Appels723.push({ max: opts && opts.max_tokens, etiquette: etiquete });
+      await new Promise(r => setTimeout(r, 60));
+      if (!etiquete) return '';
+      return 'Définition : définition obtenue à la deuxième tentative\n'
+           + 'Étymologie : racine fictive du banc\n'
+           + 'Langue : latin\n'
+           + 'Racine : zrg';
+    };
+  });
+  await page.waitForTimeout(400);
+  const MOT6 = 'zorglub723b';
+  const c6 = await page.evaluate(SEMER, { texte: 'On rencontre ' + MOT6 + ' dans ce passage.', mot: MOT6 });
+  await page.waitForTimeout(400);
+  await page.mouse.dblclick(c6.x, c6.y);
+  await page.waitForTimeout(900);
+  const r6 = await page.evaluate(() => {
+    const c = document.getElementById('v714-card');
+    const txt = (c.textContent || '');
+    const r = { on: c.classList.contains('on'), mot: c.dataset.mot,
+      vide: /réponse vide|reponse vide/i.test(txt),
+      defini: txt.indexOf('deuxième tentative') >= 0,
+      appels: window.__v714Appels723.length,
+      etiquete: window.__v714Appels723.some(a => a.etiquette),
+      extrait: txt.slice(0, 160) };
+    window.callLLM = window.__v714VraiLLM;
+    return r;
+  });
+  ok('réponse vide au 1er appel : second appel au format étiqueté (v723)',
+     r6.appels >= 2 && r6.etiquete === true, JSON.stringify(r6));
+  ok('la fiche affiche la définition, jamais « réponse vide » (v723)',
+     r6.on && r6.defini === true && r6.vide === false, JSON.stringify(r6));
 
   ok('aucune erreur JavaScript', erreurs.length === 0, erreurs.slice(0, 3).join(' | '));
   console.log('\nBANC V714 : ' + ok_n + ' OK / ' + ko_n + ' ECHEC');
