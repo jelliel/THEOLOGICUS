@@ -11698,6 +11698,41 @@ const qRefRe = /(?:Coran|Qur['’]?an|Surate|Sourate)\s+(\d+)\s*:\s*(\d+(?:\s*-\
 const tRefRe = /(?:Tafsir|Tafs[iî]r)\s+(?:(?:Al[- ]?Mukhtasar|Al[- ]?Jalalayn|Ibn[- ]?Kathir|[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'\- ]*?)\s+)?(\d+)\s*:\s*(\d+(?:\s*-\s*\d+)?)/gi;
 
 let _sectionCounter = 0;
+/* v726 — ASSAINISSEUR des rares fragments HTML que mdToHtml restaure BRUTS
+   (références bibliques, boutons TTS, liens Markdown). Avant, tout `<a …>` avec
+   N'IMPORTE quels attributs était remis tel quel après l'échappement : un
+   gestionnaire inline (`onclick`, `onmouseover`) ou un `href="javascript:…"`
+   écrit par le modèle s'exécutait réellement (vérifié sur les trois).
+   Ici : balises connues, attributs connus, schéma d'URL sûr. Le reste est
+   SUPPRIMÉ, jamais ré-échappé à moitié. `id` est volontairement exclu : un
+   `id` venu du modèle pourrait usurper un nœud de l'app (DOM clobbering). */
+const _mdAssainir = (html) => {
+  const BALISES = { a: 1, button: 1, span: 1 };
+  const ATTRS = { class: 1, href: 1, target: 1, rel: 1, title: 1 };
+  const SCHEMA = /^(https?:|mailto:|#|\/)/;
+  return String(html == null ? '' : html).replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g,
+    function (tout, fermant, tag, attrs) {
+      const t = String(tag).toLowerCase();
+      if (!BALISES[t]) return '';
+      if (fermant) return '</' + t + '>';
+      let garde = '';
+      const re = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/g;
+      let m;
+      while ((m = re.exec(attrs))) {
+        const nom = m[1].toLowerCase();
+        if (nom.slice(0, 2) === 'on') continue;
+        if (!(ATTRS[nom] === 1 || nom.slice(0, 5) === 'data-')) continue;
+        const val = m[3] !== undefined ? m[3] : (m[4] !== undefined ? m[4] : (m[5] || ''));
+        if (nom === 'href') {
+          const nu = val.replace(/[\u0000-\u0020]/g, '').toLowerCase();
+          if (!SCHEMA.test(nu)) continue;
+        }
+        if (nom === 'target' && !/^_(blank|self|parent|top)$/i.test(val)) continue;
+        garde += ' ' + nom + '="' + val.replace(/"/g, '&quot;') + '"';
+      }
+      return '<' + t + garde + '>';
+    });
+};
 const mdToHtml = t => {
   if (!t || typeof t !== 'string') return '';
   _sectionCounter = 0;
@@ -11728,16 +11763,16 @@ const mdToHtml = t => {
   // protège AVANT l'échappement HTML, sinon il s'affiche en texte brut.
   const rawHtml = [];
   const RAW_SAFE_RE2 = /<a\b[^>]*>[\s\S]*?<\/a>/gi;
-  s = s.replace(RAW_SAFE_RE2, (full) => { const id = rawHtml.length; rawHtml.push(full); return '@@RAW' + id + '@@'; });
+  s = s.replace(RAW_SAFE_RE2, (full) => { const id = rawHtml.length; rawHtml.push(_mdAssainir(full)); return '@@RAW' + id + '@@'; });
   const RAW_SAFE_RE = /<(a|button|span)\b[^>]*?\bclass\s*=\s*["']?(?:bible-ref|bible-ref-ext|theo-ref|quran-ref|tafsir-ref|bible-tts-btn|bible-cite|bible-source)\b[^>]*>[\s\S]*?<\/\1>/gi;
-  s = s.replace(RAW_SAFE_RE, (full) => { const id = rawHtml.length; rawHtml.push(full); return '@@RAW' + id + '@@'; });
+  s = s.replace(RAW_SAFE_RE, (full) => { const id = rawHtml.length; rawHtml.push(_mdAssainir(full)); return '@@RAW' + id + '@@'; });
   // Rescue des liens Markdown (classiques [txt](url) OU caresses par l'IA [@url:`url`]) AVANT les passes qui les cassent.
   const mdLinks = [];
-  s = s.replace(/\[([^\]]+)\]\(@url:([^\s)]+)\)/g, (m, txt, url) => { const u = url.replace(/\"/g, '%22'); mdLinks.push('<a href="' + u + '" target="_blank" rel="noopener">' + txt + '</a>'); return '@@MDLINK' + (mdLinks.length - 1) + '@@'; });
+  s = s.replace(/\[([^\]]+)\]\(@url:([^\s)]+)\)/g, (m, txt, url) => { const u = url.replace(/\"/g, '%22'); mdLinks.push(_mdAssainir('<a href="' + u + '" target="_blank" rel="noopener">' + txt + '</a>')); return '@@MDLINK' + (mdLinks.length - 1) + '@@'; });
   const MDLINK_RE = /\[([^\]]+)\]\(@url:`([^`]+)`\)/g;
   s = s.replace(MDLINK_RE, (m, txt, u1, u2) => {
     const url = (u1 || u2 || '').replace(/"/g, '%22');
-    mdLinks.push('<a href="' + url + '" target="_blank" rel="noopener">' + txt + '</a>');
+    mdLinks.push(_mdAssainir('<a href="' + url + '" target="_blank" rel="noopener">' + txt + '</a>'));
     return '@@MDLINK' + (mdLinks.length - 1) + '@@';
   });
   // SCHEMAS PARCHEMIN (```schema) : extraits avant les blocs de code generiques
