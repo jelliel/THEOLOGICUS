@@ -53,6 +53,11 @@
 
 - 🔴 **NE JAMAIS filtrer une zone par SOUS-CHAÎNE de classe.** `[class*="tab"]` correspond à `.has-table` (« has-TAB-le ») : toute réponse contenant un TABLEAU devenait une zone interdite, et le double-clic sur un mot y était refusé — trois versions de cécité (v717→v721). Même piège : `[class*="nav"]` correspond à `.canvas`. Filtrer par SÉMANTIQUE (`button`, `a`, `[role="tab"]`) ou par jeton exact (`[class~="tab"]`), jamais par sous-chaîne.
 - 🔴 Un banc qui ne sème que des paragraphes ne peut pas voir cette classe de bug : semer un message AVEC TABLEAU (`.has-table`), comme l'app en produit.
+- 🔴 **Une doublure de `callLLM` répond selon la QUESTION, jamais selon le RANG de l'appel.** Le préchargement au survol consomme le premier appel : une doublure `if (n === 1) return ''` servait la bonne réponse à l'ANCIEN build au 2e appel, et le contrôle négatif passait au vert (v723). Tester `prompt.includes('…')`.
+- 🔴 **Un banc hors du filtre CI ne garde RIEN.** `tools/bancs_shard.js` ET le `paths:` du workflow listent les dossiers de bancs ; figés à `_v6*`, ils ont laissé 16 bancs (_v700→_v724) hors CI — « CI verte » ne disait rien des versions récentes. Troisième occurrence (v489, v534, v600). Désormais `_v[4-9]*` des deux côtés : vérifier les DEUX.
+- 🔴 **Assertion de DURÉE dans un banc CI = rouge sur la charge.** Mesurer le SENS (`appels === 1`), pas la latence ; sous charge de shard, 180 ms local devient 800 ms et la publication se bloque sans régression (v725).
+- 🔴 **`transform` au survol dans un parent `backdrop-filter` = clignotement.** Chromium re-filtre le fond à chaque image ; l'infobulle `title` est recalculée au vol (v724, bulle « Add to chat »). Mesure : `getComputedStyle().backdropFilter` et stabilité de `getBoundingClientRect()`. Corriger par fond/anneau, jamais par `scale`.
+- 🔴 Et le pendant : un banc de survol doit vérifier que **le retour visuel SUBSISTE** (`backgroundColor`/`opacity` changent). Supprimer l'effet ferait passer « géométrie stable » — une régression déguisée en correctif.
 
 ## Stockage / environnement
 - IDB `THEOLOGICUS_AI_DB` canonique ; localStorage filet 5 Mo. WebView (exe/APK) ne télécharge pas les blob URL → export serveur `/save-data`.
