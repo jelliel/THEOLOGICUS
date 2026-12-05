@@ -95,6 +95,62 @@ function ok(nom, cond, detail) {
      fiche.on && fiche.mot === 'Tawhid' && /unicité/i.test(fiche.texte) && !!fiche.left,
      JSON.stringify(fiche).slice(0, 200));
 
+  const fermeture = await page.evaluate(async () => {
+    const D = window.__v714Dict;
+    D.close();
+    await D.open('Tawhid', { left: 140, top: 120 });
+    const c = document.getElementById('v714-card');
+    c.querySelector('[data-act="close"]').click();
+    const parBouton = !c.classList.contains('on');
+    await D.open('Tawhid', { left: 140, top: 120 });
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 }));
+    const parDehors = !c.classList.contains('on') && window.__v714IgnoreClick === true;
+    D.close();
+    return { parBouton: parBouton, parDehors: parDehors };
+  });
+  ok('fermeture par ✕ et par clic hors fiche',
+     fermeture.parBouton && fermeture.parDehors, JSON.stringify(fermeture));
+
+  const lisibilite = await page.evaluate(async () => {
+    const D = window.__v714Dict;
+    D.close();
+    await D.open('Tawhid', { left: 140, top: 120 });
+    const c = document.getElementById('v714-card');
+    const cs = getComputedStyle(c);
+    return { bg: cs.backgroundColor, color: cs.color };
+  });
+  const lum = (rgb) => {
+    const v = String(rgb).match(/[\d.]+/g);
+    if (!v || v.length < 3) return null;
+    const f = [0,1,2].map(i => {
+      const x = parseFloat(v[i]) / 255;
+      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2];
+  };
+  const l1 = lum(lisibilite.color), l2 = lum(lisibilite.bg);
+  const contraste = (l1 != null && l2 != null) ? (Math.max(l1,l2) + 0.05) / (Math.min(l1,l2) + 0.05) : 0;
+  ok('contraste de la fiche >= 4.5:1', contraste >= 4.5,
+     JSON.stringify(lisibilite) + ' ratio=' + contraste.toFixed(2));
+
+  const drag = await page.evaluate(async () => {
+    const D = window.__v714Dict;
+    D.close();
+    await D.open('Tawhid', { left: 140, top: 120 });
+    const c = document.getElementById('v714-card');
+    const avant = parseFloat(c.style.left);
+    const tete = c.querySelector('.v714-head');
+    tete.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200, clientY: 150, pointerId: 1 }));
+    c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 280, clientY: 200, pointerId: 1 }));
+    c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 280, clientY: 200, pointerId: 1 }));
+    let pos = null; try { pos = JSON.parse(localStorage.getItem('theo_v714_pos') || 'null'); } catch (e) {}
+    return { avant: avant, apres: parseFloat(c.style.left), pos: pos };
+  });
+  ok('déplacement par la barre et position mémorisée',
+     Math.abs(drag.apres - drag.avant) >= 20 && drag.pos && typeof drag.pos.x === 'number',
+     JSON.stringify(drag));
+
+  await page.waitForTimeout(700);
   await page.evaluate(() => {
     document.getElementById('v714-card').classList.remove('on');
     const p = document.createElement('div');

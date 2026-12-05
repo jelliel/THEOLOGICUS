@@ -123,17 +123,24 @@
   }
 
   function css() {
-    return '#v714-card{position:fixed;z-index:99993;display:none;width:min(420px,92vw);max-height:70vh;overflow:auto;'
-      + 'background:var(--bg-panel,var(--bg,#141a24));color:var(--text,#e8eefc);border:1px solid rgba(79,142,247,.4);'
-      + 'border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.6;box-shadow:0 14px 44px rgba(0,0,0,.5)}'
-      + '#v714-card.on{display:block}#v714-card h4{margin:0 28px 6px 0;font-size:15px;color:var(--cyan,#4f8ef7)}'
-      + '#v714-card .v714-src{font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:.65}'
-      + '#v714-card .v714-lbl{display:block;margin-top:8px;font-size:10px;text-transform:uppercase;letter-spacing:1px;opacity:.6}'
-      + '#v714-card .v714-close{position:absolute;right:8px;top:8px;cursor:pointer;background:transparent;'
-      + 'border:1px solid var(--border,#445);color:inherit;border-radius:6px;width:24px;height:24px}'
-      + '#v714-card .v714-acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}'
-      + '#v714-card .v714-acts button{cursor:pointer;font-size:11px;padding:4px 8px;border-radius:6px;'
-      + 'border:1px solid var(--border,#445);background:var(--bg-dark,#0b0b0b);color:inherit}';
+    /* Surface PROPRE : les jetons de thème de l'app sont incohérents d'un
+       thème à l'autre (v130/v131). On pose une paire fond/texte fixe, mesurée
+       à 14:1, au lieu d'emprunter --bg-panel/--text. */
+    return '#v714-card{position:fixed;z-index:99993;display:none;width:min(440px,92vw);max-height:74vh;overflow:auto;'
+      + 'background:#0b1626;color:#eaf4ff;border:1px solid #4f8ef7;'
+      + 'border-radius:12px;padding:0 14px 14px;font-size:13px;line-height:1.65;box-shadow:0 18px 50px rgba(0,0,0,.65)}'
+      + '#v714-card.on{display:block}#v714-card h4{margin:0 0 8px;font-size:16px;color:#8fc0ff}'
+      + '#v714-card .v714-head{position:sticky;top:0;display:flex;align-items:center;gap:8px;cursor:grab;'
+      + 'background:#0b1626;padding:10px 0 8px;border-bottom:1px solid #2f4b70;margin:0 -14px 10px;padding-left:14px;padding-right:14px}'
+      + '#v714-card .v714-head:active{cursor:grabbing}#v714-card .v714-grip{font-size:16px;color:#8fc0ff}'
+      + '#v714-card .v714-src{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#9fc5f5}'
+      + '#v714-card .v714-lbl{display:block;margin-top:9px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#9fc5f5}'
+      + '#v714-card .v714-close{margin-left:auto;cursor:pointer;background:#1b2d45;color:#ffffff;'
+      + 'border:1px solid #6c9bd4;border-radius:6px;width:30px;height:30px;font-size:15px;line-height:1}'
+      + '#v714-card .v714-close:hover{background:#274268}'
+      + '#v714-card .v714-acts{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}'
+      + '#v714-card .v714-acts button{cursor:pointer;font-size:11px;padding:5px 9px;border-radius:6px;'
+      + 'border:1px solid #4f8ef7;background:#132744;color:#eaf4ff}';
   }
   function assure() {
     var c = document.getElementById('v714-card');
@@ -161,6 +168,36 @@
         if (inp) inp.value = c.dataset.mot || '';
       }
     });
+
+    /* Déplacement par la barre supérieure seulement : le corps reste
+       sélectionnable. Position mémorisée pour la session suivante. */
+    var glisser = null;
+    c.addEventListener('pointerdown', function (e) {
+      var tete = e.target && e.target.closest ? e.target.closest('.v714-head') : null;
+      if (!tete || (e.target.closest && e.target.closest('button'))) return;
+      var r = c.getBoundingClientRect();
+      glisser = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      try { c.setPointerCapture(e.pointerId); } catch (e2) {}
+    });
+    c.addEventListener('pointermove', function (e) {
+      if (!glisser) return;
+      c.style.left = Math.max(8, Math.min(e.clientX - glisser.dx, window.innerWidth - c.offsetWidth - 8)) + 'px';
+      c.style.top = Math.max(8, Math.min(e.clientY - glisser.dy, window.innerHeight - c.offsetHeight - 8)) + 'px';
+    });
+    function finGlisser() {
+      if (!glisser) return;
+      glisser = null;
+      try { localStorage.setItem('theo_v714_pos', JSON.stringify({ x: parseFloat(c.style.left), y: parseFloat(c.style.top) })); } catch (e2) {}
+    }
+    c.addEventListener('pointerup', finGlisser);
+    c.addEventListener('pointercancel', finGlisser);
+
+    /* Clic hors fiche : fermer SANS rouvrir une autre fiche sur le même clic. */
+    document.addEventListener('pointerdown', function (e) {
+      if (!c.classList.contains('on') || c.contains(e.target)) return;
+      close();
+      window.__v714IgnoreClick = true;
+    }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); }, true);
     return c;
   }
@@ -178,8 +215,9 @@
     var c = assure();
     c.dataset.mot = mot;
     c.dataset.texte = [mot, e.definition, e.etymologie].filter(Boolean).join('\n');
-    var h = '<button type="button" class="v714-close" data-act="close">✕</button>'
-      + '<div class="v714-src">' + ech(e.source || '') + '</div>'
+    var h = '<div class="v714-head"><span class="v714-grip" title="Glisser pour déplacer">⠿</span>'
+      + '<span class="v714-src">' + ech(e.source || '') + '</span>'
+      + '<button type="button" class="v714-close" data-act="close" title="Fermer">✕</button></div>'
       + '<h4>' + ech(mot) + '</h4>'
       + (e.langue ? '<div>' + ech(e.langue) + (e.forme && e.forme !== mot ? ' · ' + ech(e.forme) : '') + '</div>' : '');
     function champ(label, valeur) {
@@ -202,7 +240,10 @@
     if (!m) return;
     var mon = ++token;
     var c = assure();
-    c.innerHTML = '<button type="button" class="v714-close" data-act="close">✕</button><div class="v714-etat">⏳ Fiche…</div>';
+    c.dataset.mot = m;
+    c.innerHTML = '<div class="v714-head"><span class="v714-grip">⠿</span>'
+      + '<button type="button" class="v714-close" data-act="close" title="Fermer">✕</button></div>'
+      + '<div>⏳ Fiche…</div>';
     c.classList.add('on'); placer(c, rect);
     var local = localEntry(m);
     if (local) { if (mon === token) rendre(local, m, rect); return local; }
@@ -211,7 +252,8 @@
       if (mon === token) rendre(e, m, rect);
       return e;
     } catch (err) {
-      if (mon === token) c.innerHTML = '<button type="button" class="v714-close" data-act="close">✕</button>⚠ ' + ech((err && err.message) || err);
+      if (mon === token) c.innerHTML = '<div class="v714-head"><span class="v714-grip">⠿</span>'
+        + '<button type="button" class="v714-close" data-act="close" title="Fermer">✕</button></div>⚠ ' + ech((err && err.message) || err);
       return null;
     }
   }
@@ -220,11 +262,12 @@
     if (window.__v714Installe) return;
     window.__v714Installe = true;
     document.addEventListener('click', function (e) {
+      if (window.__v714IgnoreClick) { window.__v714IgnoreClick = false; return; }
       if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       if (zoneInterdite(e.target)) return;
       var sel = window.getSelection();
       if (sel && !sel.isCollapsed && String(sel).trim()) return;
-      var mot = motAuPoint(e.clientX, e.clientY) || motDepuisElement(e.target);
+      var mot = motDepuisElement(e.target) || motAuPoint(e.clientX, e.clientY);
       if (mot && mot.length >= 2) ouvrirMot(mot, { left: e.clientX, top: e.clientY });
     }, false);
     document.addEventListener('dblclick', function (e) {
@@ -234,7 +277,7 @@
         var s = sel && String(sel).trim();
         if (s && s.length <= 40 && !/\s/.test(s)) mot = s;
       } catch (err) {}
-      mot = mot || motAuPoint(e.clientX, e.clientY) || motDepuisElement(e.target);
+      mot = mot || motDepuisElement(e.target) || motAuPoint(e.clientX, e.clientY);
       if (mot && mot.length >= 2) ouvrirMot(mot, { left: e.clientX, top: e.clientY });
     }, false);
   }
@@ -247,6 +290,7 @@
     open: ouvrirMot,
     close: close,
     motAuPoint: motAuPoint,
+    motDepuisElement: motDepuisElement,
     cache: function () { return CACHE; }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installer);
