@@ -75889,7 +75889,15 @@ body.theo-read #atc-nav-bar{display:none !important}
      savoir si les appuis ARRIVENT au module. Ce bloc, dans le panneau 🩺
      existant (aucun bouton ajouté en haut), dit : version du module, nombre
      d'appuis vus, dernier mot, dernier chemin de déclenchement. */
-  var DIAGN = { appuis: 0, mot: '', quand: 0, ouvertures: 0, chemin: '' };
+  var DIAGN = { vus: 0, appuis: 0, refuses: 0, zone: '', mot: '', quand: 0, ouvertures: 0, chemin: '' };
+  function decrireZone(el) {
+    try {
+      var z = el && el.closest ? el.closest(INTERDIT) : null;
+      if (!z) return '';
+      return (z.tagName || '?').toLowerCase() + (z.id ? '#' + z.id : '')
+        + (typeof z.className === 'string' && z.className ? '.' + z.className.split(' ').filter(Boolean).join('.') : '');
+    } catch (e) { return ''; }
+  }
 
   function dLigne(bon, nom, detail) {
     return '<div class="d-l ' + (bon ? 'ok' : 'ko') + '"><span class="d-ic">' + (bon ? '✅' : '❌') + '</span>'
@@ -75905,15 +75913,18 @@ body.theo-read #atc-nav-bar{display:none !important}
       if (!bloc) {
         bloc = document.createElement('div');
         bloc.id = 'v714-diag';
-        var btns = p.querySelector('.btns');
-        if (btns && btns.parentNode) btns.parentNode.insertBefore(bloc, btns);
+        /* EN HAUT, juste sous « Dernière sonde » : sinon il faut faire
+           défiler le panneau pour le trouver. */
+        var contenu = p.querySelector('#v507-c');
+        if (contenu && contenu.parentNode) contenu.parentNode.insertBefore(bloc, contenu);
         else b.appendChild(bloc);
       }
       var c = document.getElementById('v714-card');
       var depuis = DIAGN.quand ? Math.round((Date.now() - DIAGN.quand) / 1000) + ' s' : '—';
       bloc.innerHTML = '<h4>Dictionnaire au double-clic</h4>'
         + dLigne(true, 'Module', 'v' + VERSION + ' armé · fenêtre ' + DELAI_DBL + ' ms / ' + TOLERANCE_PX + ' px')
-        + dLigne(DIAGN.appuis > 0, 'Appuis reçus', DIAGN.appuis + (DIAGN.appuis ? '' : ' — aucun clic n\'atteint le module'))
+        + dLigne(DIAGN.vus > 0, 'Appuis reçus', DIAGN.vus + (DIAGN.vus ? '' : ' — aucun clic n\'atteint le module'))
+        + (DIAGN.refuses ? dLigne(false, 'Refusés (zone interdite)', DIAGN.refuses + ' · dernier : ' + DIAGN.zone) : '')
         + dLigne(!!DIAGN.ouvertures, 'Dernière ouverture', DIAGN.ouvertures
           ? '« ' + DIAGN.mot + ' » via ' + DIAGN.chemin + ' · il y a ' + depuis
           : 'aucune — la détection n\'a pas conclu')
@@ -75998,10 +76009,15 @@ body.theo-read #atc-nav-bar{display:none !important}
       /* Tactile : l'app a déjà son double-tap (« encadrer la sélection »).
          On ne le lui vole pas ; la fiche reste au double-clic souris/pen. */
       if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      if (zoneInterdite(e.target)) return;
       if (appuiTraite) return;
       appuiTraite = true;
+      DIAGN.vus++;                       /* vu, avant tout filtrage */
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (zoneInterdite(e.target)) {
+        /* Un refus doit être VISIBLE dans le diagnostic : « aucun clic » et
+           « clic refusé par une zone interdite » ne se corrigent pas pareil. */
+        DIAGN.refuses++; DIAGN.zone = decrireZone(e.target); majDiag(); return;
+      }
       CLIC.appuis++; DIAGN.appuis++;
       var t = horodatage(e);
       var proche = (t - CLIC.t) <= DELAI_DBL &&
@@ -76067,6 +76083,8 @@ body.theo-read #atc-nav-bar{display:none !important}
   setTimeout(installer, 900);
 })();
 </script>
+
+
 
 
 
