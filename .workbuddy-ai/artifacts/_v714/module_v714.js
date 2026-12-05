@@ -1,12 +1,24 @@
 <script id="v714-dict">
-/* ═══ v714 — FICHE DE DICTIONNAIRE AU MOT ═══
-   Déclencheurs : clic simple sur un mot, double-clic, et bouton 🧠 de la
-   bulle de sélection existante. Fiche FLOTTANTE près du mot.
+/* ═══ v714 / v718 — FICHE DE DICTIONNAIRE AU MOT ═══
+   Déclencheurs : DOUBLE-CLIC (détecté à la main, cf. v718) et bouton 🧠 de la
+   bulle de sélection existante. Fiche FLOTTANTE près du mot, jamais SUR le mot.
    Source : LOCAL d'abord (glossaire v44, cache arabe v713), IA en repli pour
-   TOUTES les langues. Aucun bouton ajouté à .header-controls. */
+   TOUTES les langues. Aucun bouton ajouté à .header-controls.
+
+   v718 — trois défauts mesurés en session réelle (pas en banc synthétique) :
+   1. `dblclick` n'est PAS émis par tous les hôtes (WebView Android, certaines
+      fenêtres pywebview). Le double-clic est donc détecté à la main sur
+      `pointerup` : deux appuis rapprochés dans le temps ET dans l'espace.
+      `dblclick` reste branché en secours, avec un garde anti-doublon.
+   2. La fiche se posait SUR le mot (hauteur bornée à 74vh, puis `top` rabattu
+      vers le haut) : tout double-clic suivant sur ce mot tombait sur la fiche
+      et ne faisait plus rien. Elle se place désormais sous le mot, ou au-dessus
+      s'il n'y a pas la place, avec une hauteur maximale calculée pour tenir.
+   3. `motDepuisElement` renvoyait le PREMIER mot d'un élément (« Le » pour un
+      paragraphe). Il refuse maintenant tout élément de plus d'un mot. */
 (function () {
   'use strict';
-  var VERSION = 714;
+  var VERSION = 718;
   var LS_CACHE = 'theo_v714_dict';
   var CACHE = {};
   try { CACHE = JSON.parse(localStorage.getItem(LS_CACHE) || '{}') || {}; } catch (e) { CACHE = {}; }
@@ -20,6 +32,10 @@
     '#atc-bubble,#v714-card,#theo-lex-modal,.v713-modal,.v711-modal,' +
     '#archives-panel,#v159-media-panel,[class*="menu"],[class*="nav"],[class*="tab"],' +
     '[data-tab],[data-no-dict]';
+  /* v718 — fenêtre du double-clic manuel. 450 ms est la valeur usuelle des
+     systèmes ; 8 px couvre le tremblement de la souris entre deux appuis. */
+  var DELAI_DBL = 450, TOLERANCE_PX = 8;
+  var CLIC = { t: 0, x: 0, y: 0, mot: '', fait: 0 };
 
   function ech(x) {
     return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -44,30 +60,34 @@
     return null;
   }
 
+  function regexMot() {
+    try { return /[^\s\p{P}\p{S}]+/u; }
+    catch (e) { return /[\w\u0600-\u06FF\u0590-\u05FF\u0370-\u03FF'-]+/; }
+  }
   function motAuPoint(x, y) {
     try {
       var r = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
       if (!r || !r.startContainer || r.startContainer.nodeType !== 3) return '';
       var t = String(r.startContainer.textContent || ''), p = r.startOffset;
-      var motRe;
-      try { motRe = /[^\s\p{P}\p{S}]+/u; }
-      catch (e) { motRe = /[\w\u0600-\u06FF\u0590-\u05FF\u0370-\u03FF'-]+/; }
+      var motRe = regexMot();
       var avant = t.slice(0, p).match(new RegExp(motRe.source + '$', motRe.flags));
       var apres = t.slice(p).match(new RegExp('^' + motRe.source, motRe.flags));
       return String(((avant ? avant[0] : '') + (apres ? apres[0] : '')) || '').trim();
     } catch (e) { return ''; }
   }
-  function regexMot() {
-    try { return /[^\s\p{P}\p{S}]+/u; }
-    catch (e) { return /[\w\u0600-\u06FF\u0590-\u05FF\u0370-\u03FF'-]+/; }
-  }
   function motDepuisElement(el) {
     /* Repli WebView / overlay : caretRangeFromPoint peut pointer ailleurs.
-       On ne prend que les elements a UN seul noeud texte (mot isole). */
+       On ne prend que les elements a UN seul noeud texte ET a UN seul mot.
+       v718 — avant, on renvoyait `m[0]`, c.-a-d. le PREMIER mot du paragraphe
+       (« Le » au lieu de « kenosis »). Un element de plusieurs mots ne dit
+       rien du mot designe : on refuse. */
     try {
       if (!el || !el.childNodes || el.childNodes.length !== 1 || el.firstChild.nodeType !== 3) return '';
-      var m = String(el.firstChild.textContent || '').trim().match(regexMot());
-      return m ? m[0] : '';
+      var t = String(el.firstChild.textContent || '').trim();
+      if (!t) return '';
+      var re = regexMot();
+      var tous = t.match(new RegExp(re.source, re.flags + 'g')) || [];
+      return tous.length === 1 ? tous[0] : '';
     } catch (e) { return ''; }
   }
   function zoneInterdite(el) {
@@ -246,11 +266,31 @@
     var c = document.getElementById('v714-card');
     if (c) c.classList.remove('on');
   }
+
+  /* v718 — la fiche ne doit JAMAIS recouvrir le mot qu'elle explique.
+     On mesure la place réelle au-dessous puis au-dessus, et on borne la
+     hauteur à l'espace disponible : le panneau défile, il ne déborde pas. */
   function placer(c, rect) {
+    var marge = 10;
+    var w = c.offsetWidth || 440;
+    /* Hauteur RÉELLE du contenu : `offsetHeight` reste plafonné par le
+       max-height posé au tour précédent (carte « ⏳ Fiche… » courte). La carte
+       grandissait alors APRÈS coup et repassait par-dessus le mot (mesuré :
+       mot 691-709, carte 460-886). `scrollHeight` ignore ce plafond. */
+    var h = Math.max(c.scrollHeight || 0, c.offsetHeight || 0);
     var x = rect && typeof rect.left === 'number' ? rect.left : 40;
-    var y = rect && typeof rect.top === 'number' ? rect.top : 80;
-    c.style.left = Math.max(8, Math.min(x, window.innerWidth - c.offsetWidth - 8)) + 'px';
-    c.style.top = Math.max(8, Math.min(y + 18, window.innerHeight - c.offsetHeight - 8)) + 'px';
+    var yHaut = rect && typeof rect.top === 'number' ? rect.top : 80;
+    var hMot = rect && typeof rect.height === 'number' && rect.height > 0 ? rect.height : 18;
+    var sousLeMot = yHaut + hMot + marge;
+    var dispoBas = window.innerHeight - sousLeMot - marge;
+    var dispoHaut = yHaut - marge - marge;
+    var top, dispo;
+    if (dispoBas >= h || dispoBas >= dispoHaut) { top = sousLeMot; dispo = dispoBas; }
+    else { dispo = dispoHaut; top = Math.max(marge, yHaut - marge - Math.min(h, dispoHaut)); }
+    c.style.maxHeight = Math.max(90, Math.min(Math.round(window.innerHeight * 0.74), dispo)) + 'px';
+    c.style.left = Math.max(marge, Math.min(x, window.innerWidth - w - marge)) + 'px';
+    /* Pas de rabattement vers le haut : il replaçait la carte sur le mot. */
+    c.style.top = Math.max(marge, top) + 'px';
   }
   function rendre(e, mot, rect) {
     var c = assure();
@@ -280,6 +320,18 @@
     var m = String(mot || '').trim();
     if (!m) return;
     var mon = ++token;
+    /* v718 — la bulle de sélection se posait sur le mot et masquait la fiche
+       (ou l'inverse) : une seule des deux surfaces à la fois. Le hide
+       immédiat ne suffit pas : `detectSelectionAndShow` de l'app se
+       redéclenche 180 ms (mouseup) et 220 ms (selectionchange) APRÈS le
+       geste. On repasse donc deux fois, sans jamais toucher à la bulle
+       ensuite (une nouvelle sélection la fait revenir normalement). */
+    function masquerBulle() {
+      try { if (window.__atcBubble && window.__atcBubble.hide) window.__atcBubble.hide(); } catch (e) {}
+    }
+    masquerBulle();
+    setTimeout(masquerBulle, 280);
+    setTimeout(masquerBulle, 560);
     var c = assure();
     c.dataset.mot = m;
     c.innerHTML = '<div class="v714-head"><span class="v714-grip">⠿</span>'
@@ -299,6 +351,25 @@
     }
   }
 
+  /* Rectangle du mot : la sélection si elle porte bien sur un mot, sinon une
+     petite boîte autour du point cliqué (pour que `placer` sache se décaler). */
+  function rectDuMot(x, y) {
+    try {
+      var sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.rangeCount) {
+        var r = sel.getRangeAt(0).getBoundingClientRect();
+        if (r && r.width > 0) return { left: r.left, top: r.top, width: r.width, height: r.height };
+      }
+    } catch (e) {}
+    return { left: x - 14, top: y - 10, width: 28, height: 20 };
+  }
+  function declencher(mot, x, y) {
+    var m = String(mot || '').trim();
+    if (m.length < 2) return;
+    CLIC.fait = Date.now();
+    ouvrirMot(m, rectDuMot(x, y));
+  }
+
   function installer() {
     if (window.__v714Installe) return;
     window.__v714Installe = true;
@@ -307,16 +378,54 @@
     document.addEventListener('mouseover', function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       if (zoneInterdite(e.target)) return;
+      /* v718 — on ne saute le préchargement que si la sélection porte SUR la
+         zone survolée (l'utilisateur est en train de sélectionner). Une
+         sélection laissée ailleurs (clic précédent sur un bouton, par ex.)
+         ne doit pas interdire tout préchargement de la page. */
       var sel = window.getSelection();
-      if (sel && !sel.isCollapsed && String(sel).trim()) return;
-      var mot = motDepuisElement(e.target);
+      if (sel && !sel.isCollapsed && sel.rangeCount) {
+        try { if (sel.getRangeAt(0).intersectsNode(e.target)) return; } catch (x) {}
+      }
+      /* v718 — dans un vrai paragraphe, `motDepuisElement` refuse (plus d'un
+         mot) : c'est le CARET sous le curseur qui donne le mot survolé. Sans
+         ce repli, le préchargement ne se déclenchait jamais sur du texte
+         réel — donc jamais la définition « tout de suite ». */
+      var mot = motAuPoint(e.clientX, e.clientY) || motDepuisElement(e.target);
       if (mot) prefetch(mot);
     }, false);
     /* v717 — CLIC SIMPLE SUPPRIMÉ. Il ouvrait la fiche sur des libellés
        d'interface (« ARCHIVES ») dont le nœud texte est isolé. Les audits
        fiables de tous les contrôles cliquables seraient fragiles : on garde
-       uniquement le double-clic et le bouton 🧠 de la bulle. */
+       uniquement le double-clic et le bouton 🧠 de la bulle.
+       v718 — le double-clic est désormais DÉTECTÉ À LA MAIN, parce que
+       l'événement `dblclick` n'arrive pas dans tous les hôtes. Deux appuis
+       rapprochés (450 ms, 8 px) sur un mot = un double-clic. Le garde
+       `zoneInterdite` reste en tête : un simple clic sur « ARCHIVES » ne
+       déclenche rien, même répété sur deux éléments voisins. */
+    document.addEventListener('pointerup', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;   /* bouton gauche */
+      /* Tactile : l'app a déjà son double-tap (« encadrer la sélection »).
+         On ne le lui vole pas ; la fiche reste au double-clic souris/pen. */
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (zoneInterdite(e.target)) return;
+      var now = Date.now();
+      var proche = (now - CLIC.t) <= DELAI_DBL &&
+        Math.abs(e.clientX - CLIC.x) <= TOLERANCE_PX &&
+        Math.abs(e.clientY - CLIC.y) <= TOLERANCE_PX;
+      if (proche && CLIC.mot) {
+        CLIC.t = 0;                      /* la paire est consommée */
+        declencher(CLIC.mot, e.clientX, e.clientY);
+        return;
+      }
+      CLIC.t = now; CLIC.x = e.clientX; CLIC.y = e.clientY;
+      CLIC.mot = motAuPoint(e.clientX, e.clientY) || motDepuisElement(e.target);
+    }, true);
+
+    /* Secours : si l'hôte ÉMET `dblclick`, on le garde (sélection plus fiable
+       sur les mots composés), mais jamais juste après la détection manuelle. */
     document.addEventListener('dblclick', function (e) {
+      if (Date.now() - CLIC.fait < 600) return;      /* déjà traité à la main */
       if (zoneInterdite(e.target)) return;
       var sel = window.getSelection(), mot = '';
       try {
@@ -324,7 +433,7 @@
         if (s && s.length <= 40 && !/\s/.test(s)) mot = s;
       } catch (err) {}
       mot = mot || motDepuisElement(e.target) || motAuPoint(e.clientX, e.clientY);
-      if (mot && mot.length >= 2) ouvrirMot(mot, { left: e.clientX, top: e.clientY });
+      if (mot && mot.length >= 2) declencher(mot, e.clientX, e.clientY);
     }, false);
   }
 
@@ -339,7 +448,9 @@
     motDepuisElement: motDepuisElement,
     prefetch: prefetch,
     enCours: function () { return Object.keys(EN_COURS).length; },
-    cache: function () { return CACHE; }
+    cache: function () { return CACHE; },
+    /* v718 — exposé pour le banc : l'état de la détection manuelle. */
+    etatClic: function () { return { t: CLIC.t, mot: CLIC.mot, fait: CLIC.fait }; }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installer);
   else setTimeout(installer, 0);
