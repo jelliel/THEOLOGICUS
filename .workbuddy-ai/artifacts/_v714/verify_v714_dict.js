@@ -232,6 +232,53 @@ const SEMER = (args) => {
      multi.paragraphe === '' && multi.seul === 'zorglub718' && multi.deuxMots === '',
      JSON.stringify(multi));
 
+  /* ── pastille de glossaire : le libellé ne se définit pas, la pastille oui ── */
+  await page.evaluate(() => {
+    window.__v714Dict.close();
+    const old = document.getElementById('v719-lex'); if (old) old.remove();
+    const wrap = document.getElementById('chat-container');
+    const d = document.createElement('div');
+    d.className = 'message assistant'; d.id = 'v719-lex'; d.dataset.msgId = String(Date.now());
+    const c = document.createElement('div'); c.className = 'message-content'; c.id = 'mc-' + d.dataset.msgId;
+    const p = document.createElement('p'); p.textContent = 'Le mot grec kenosis vient de Philippiens.';
+    c.appendChild(p); d.appendChild(c); wrap.appendChild(d);
+  });
+  await page.waitForTimeout(1400);
+  const lex = await page.evaluate(() => {
+    const t = document.querySelector('#v719-lex .theo-lex-t');
+    const ch = document.querySelector('#v719-lex .theo-lex-chip');
+    const r1 = t ? t.getBoundingClientRect() : null;
+    const r2 = ch ? ch.getBoundingClientRect() : null;
+    return { label: r1 ? { x: r1.left + r1.width / 2, y: r1.top + r1.height / 2 } : null,
+             chip: r2 ? { x: r2.left + r2.width / 2, y: r2.top + r2.height / 2 } : null };
+  });
+  if (lex.label) {
+    await page.mouse.dblclick(lex.label.x, lex.label.y);
+    await page.waitForTimeout(500);
+    const surLabel = await page.evaluate(() => {
+      const c = document.getElementById('v714-card');
+      return { on: c.classList.contains('on'), mot: c.dataset.mot };
+    });
+    ok('le libellé « 📚 Lexique : » ne se définit pas (v719)',
+       !surLabel.on || !/^lexique$/i.test(String(surLabel.mot || '')), JSON.stringify(surLabel));
+  } else {
+    ok('le libellé « 📚 Lexique : » ne se définit pas (v719)', false, 'libellé introuvable — prémisse manquante');
+  }
+  if (lex.chip) {
+    await page.evaluate(() => { window.__v714Dict.close(); });
+    await page.waitForTimeout(700);
+    await page.mouse.dblclick(lex.chip.x, lex.chip.y);
+    await page.waitForTimeout(700);
+    const surChip = await page.evaluate(() => {
+      const c = document.getElementById('v714-card');
+      return { on: c.classList.contains('on'), mot: c.dataset.mot };
+    });
+    ok('la pastille de glossaire ouvre la fiche du terme (v719)',
+       surChip.on && /kenosis/i.test(String(surChip.mot || '')), JSON.stringify(surChip));
+  } else {
+    ok('la pastille de glossaire ouvre la fiche du terme (v719)', false, 'pastille introuvable — prémisse manquante');
+  }
+
   /* ── carte PLEINE (définition longue) près du bas de la fenêtre ──
      La carte est d'abord courte (« ⏳ Fiche… ») puis grandit : sans mesure de
      la hauteur RÉELLE (scrollHeight), elle repassait par-dessus le mot. */

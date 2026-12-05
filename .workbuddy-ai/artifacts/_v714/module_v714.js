@@ -31,7 +31,11 @@
   var INTERDIT = 'a,button,input,textarea,select,[contenteditable="true"],[role],' +
     '#atc-bubble,#v714-card,#theo-lex-modal,.v713-modal,.v711-modal,' +
     '#archives-panel,#v159-media-panel,[class*="menu"],[class*="nav"],[class*="tab"],' +
-    '[data-tab],[data-no-dict]';
+    '[data-tab],[data-no-dict],' +
+    /* v719 — le libellé « 📚 Lexique : » qui précède une pastille de glossaire
+       est un nœud texte d'UN mot : il se définissait lui-même (« Lexique »).
+       La pastille elle-même reste cliquable. */
+    '.theo-lex-t';
   /* v719 — fenêtre du double-clic manuel. 700 ms : le réglage système de
      Windows vaut 500 ms par défaut et peut monter à 900 ; à 450 ms on
      refusait des doubles-clics parfaitement valides pour l'OS. 8 px couvre
