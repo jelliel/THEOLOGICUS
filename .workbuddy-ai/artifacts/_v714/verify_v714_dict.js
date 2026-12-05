@@ -414,14 +414,20 @@ const SEMER = (args) => {
     window.removeEventListener('pointerdown', window.__stopPtr, true);
   });
 
-  /* C — plus rien sauf `click` : c'est `detail = 2` qui décide */
+  /* C — plus rien sauf `click`, et `detail` forcé à 1 : c'est le cas d'un hôte
+     qui n'émet ni pointeur, ni mouseup, ni dblclick, et ne compte pas les
+     clics. Deux `click` doivent suffire (v720). */
   await page.evaluate(() => {
     window.__stopTout = function (e) { e.stopImmediatePropagation(); };
     ['pointerup', 'pointerdown', 'mouseup', 'mousedown', 'dblclick'].forEach(function (t) {
       window.addEventListener(t, window.__stopTout, true);
     });
+    window.__detail1 = function (e) {
+      try { Object.defineProperty(e, 'detail', { value: 1, configurable: true }); } catch (x) {}
+    };
+    window.addEventListener('click', window.__detail1, true);
   });
-  await essai('sans pointeur NI mouseup (click detail=2) la fiche s\'ouvre (v719)', 'clicdetail719', async (c) => {
+  await essai('sans pointeur NI mouseup, detail=1 : deux `click` ouvrent la fiche (v720)', 'clicdetail719', async (c) => {
     await page.mouse.dblclick(c.x, c.y);
   });
   await page.evaluate(() => {
@@ -429,6 +435,46 @@ const SEMER = (args) => {
       window.removeEventListener(t, window.__stopTout, true);
     });
   });
+
+  /* D — survol d'une option de la PALETTE : aucun préchargement (v720).
+     Mesuré avant : un appel IA par option survolée + clignotement de
+     l'interface (backdrop-filter + repaint). */
+  await page.evaluate(() => {
+    window.__v714Dict.close();
+    try {
+      state.keys = state.keys || {}; state.keys.mistral = 'sk-test'; state.apiKey = 'sk-test';
+      state.model = (typeof MODELS !== 'undefined' && MODELS[0]) ? MODELS[0].id : 'mistral-small-latest';
+    } catch (e) {}
+    window.__appelsPalette = [];
+    window.__vraiLLM720 = window.callLLM;
+    window.callLLM = async function (cfg, msgs, opts) {
+      window.__appelsPalette.push(opts);
+      return JSON.stringify({ langue: 'latin', definition: 'x', etymologie: 'y', racine: 'z', usage: 'u', references: 'r' });
+    };
+    if (window.__v535Palette) window.__v535Palette.ouvrir();
+  });
+  await page.waitForTimeout(600);
+  const pal = await page.evaluate(() => {
+    const it = document.querySelector('#v535-panel .it');
+    if (!it) return null;
+    const r = it.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, texte: it.textContent.slice(0, 40) };
+  });
+  if (pal) {
+    await page.mouse.move(pal.x, pal.y);
+    await page.waitForTimeout(200);
+    await page.mouse.move(pal.x + 2, pal.y + 2);
+    await page.waitForTimeout(500);
+  }
+  const palApres = await page.evaluate(() => {
+    const n = window.__appelsPalette.length;
+    window.callLLM = window.__vraiLLM720;
+    if (window.__v535Palette) window.__v535Palette.fermer();
+    return { appels: n };
+  });
+  ok('survol d\'une option de la palette : aucun appel IA, aucun clignotement (v720)',
+     !!pal && palApres.appels === 0, JSON.stringify({ option: pal ? pal.texte : 'introuvable', appels: palApres.appels }));
+  await page.waitForTimeout(400);
 
   /* D — le bloc de diagnostic du panneau 🩺 renseigne le module */
   const diagPan = await page.evaluate(async () => {
@@ -440,8 +486,8 @@ const SEMER = (args) => {
       texte: bloc ? bloc.textContent.replace(/\s+/g, ' ').slice(0, 220) : null,
       header: document.querySelectorAll('.header-controls [id^="v714"]').length };
   });
-  ok('panneau 🩺 : bloc « Dictionnaire au double-clic » présent, rien dans le header (v719)',
-     diagPan.panneau && diagPan.bloc && /v719/.test(diagPan.texte || '') && diagPan.header === 0,
+  ok('panneau 🩺 : bloc « Dictionnaire au double-clic » présent, rien dans le header (v720)',
+     diagPan.panneau && diagPan.bloc && /v720/.test(diagPan.texte || '') && diagPan.header === 0,
      JSON.stringify(diagPan));
   await page.evaluate(() => { if (window.__v507Diag && window.__v507Diag.fermer) window.__v507Diag.fermer(); });
 

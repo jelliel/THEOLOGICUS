@@ -18,7 +18,7 @@
       paragraphe). Il refuse maintenant tout élément de plus d'un mot. */
 (function () {
   'use strict';
-  var VERSION = 719;
+  var VERSION = 720;
   var LS_CACHE = 'theo_v714_dict';
   var CACHE = {};
   try { CACHE = JSON.parse(localStorage.getItem(LS_CACHE) || '{}') || {}; } catch (e) { CACHE = {}; }
@@ -35,7 +35,12 @@
     /* v719 — le libellé « 📚 Lexique : » qui précède une pastille de glossaire
        est un nœud texte d'UN mot : il se définissait lui-même (« Lexique »).
        La pastille elle-même reste cliquable. */
-    '.theo-lex-t';
+    '.theo-lex-t,' +
+    /* v720 — panneaux modaux plein écran. Mesuré : survoler une option de la
+       PALETTE DE COMMANDES (#v535-panel) déclenchait le préchargement, donc un
+       appel réseau par option, et l'interface clignotait (backdrop-filter +
+       repaint). Un modal n'est jamais une zone de lecture : on l'exclut. */
+    '#v535-panel,#v507-diag,#v180-gs,#v506-syn,[aria-modal="true"]';
   /* v719 — fenêtre du double-clic manuel. 700 ms : le réglage système de
      Windows vaut 500 ms par défaut et peut monter à 900 ; à 450 ms on
      refusait des doubles-clics parfaitement valides pour l'OS. 8 px couvre
@@ -387,6 +392,13 @@
      existant (aucun bouton ajouté en haut), dit : version du module, nombre
      d'appuis vus, dernier mot, dernier chemin de déclenchement. */
   var DIAGN = { vus: 0, appuis: 0, refuses: 0, zone: '', mot: '', quand: 0, ouvertures: 0, chemin: '' };
+  var JOURNAL = [];
+  function journaliser(type, mot, zone, origine) {
+    try {
+      JOURNAL.push({ type: type, mot: mot || '', zone: zone || '', origine: origine || '' });
+      if (JOURNAL.length > 6) JOURNAL.shift();
+    } catch (e) {}
+  }
   function decrireZone(el) {
     try {
       var z = el && el.closest ? el.closest(INTERDIT) : null;
@@ -426,7 +438,10 @@
           ? '« ' + DIAGN.mot + ' » via ' + DIAGN.chemin + ' · il y a ' + depuis
           : 'aucune — la détection n\'a pas conclu')
         + dLigne(!!(c && c.classList.contains('on')), 'Fiche', c && c.classList.contains('on') ? 'ouverte' : 'fermée')
-        + dLigne(true, 'Cache', Object.keys(CACHE).length + ' entrée(s)');
+        + dLigne(true, 'Cache', Object.keys(CACHE).length + ' entrée(s)')
+        + (JOURNAL.length ? '<h4>Derniers gestes</h4>' + JOURNAL.slice(-4).map(function (j) {
+            return dLigne(j.type === 'paire', j.type, (j.mot || j.zone || '—') + (j.origine ? ' · ' + j.origine : ''));
+          }).join('') : '');
     } catch (e) {}
   }
   function brancherDiag() {
@@ -499,42 +514,59 @@
       var t = e && e.timeStamp;
       return (typeof t === 'number' && t > 0) ? t : Date.now();
     }
-    /* Un appui = down → up. Le drapeau évite de compter pointerup ET mouseup. */
-    var appuiTraite = false;
-    function surAppui(e) {
+    /* v720 — APPARIEMENT PAR CANAL.
+       Un clic physique produit jusqu'à trois événements (pointerup, mouseup,
+       click). Les apparier entre eux ferait un « double-clic » avec un seul
+       clic ; et un simple drapeau anti-doublon ne se réinitialise plus quand
+       les `down` manquent (mesuré : deux `click` ne formaient jamais de paire).
+       Chaque canal garde donc son propre dernier appui : deux `pointerup`
+       forment une paire, deux `mouseup` aussi, deux `click` aussi — et jamais
+       un `mouseup` avec un `click`. Aucun horodatage de dédoublonnage n'est
+       nécessaire. */
+    var CANAUX = {};
+    function surAppui(e, canal) {
       if (e.button !== undefined && e.button !== null && e.button > 0) return;  /* pas clic droit/milieu */
       /* Tactile : l'app a déjà son double-tap (« encadrer la sélection »).
          On ne le lui vole pas ; la fiche reste au double-clic souris/pen. */
       if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
-      if (appuiTraite) return;
-      appuiTraite = true;
-      DIAGN.vus++;                       /* vu, avant tout filtrage */
+      var estClic = (canal === 'clic');
+      if (estClic) DIAGN.vus++;            /* un par clic physique */
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       if (zoneInterdite(e.target)) {
-        /* Un refus doit être VISIBLE dans le diagnostic : « aucun clic » et
-           « clic refusé par une zone interdite » ne se corrigent pas pareil. */
-        DIAGN.refuses++; DIAGN.zone = decrireZone(e.target); majDiag(); return;
-      }
-      CLIC.appuis++; DIAGN.appuis++;
-      var t = horodatage(e);
-      var proche = (t - CLIC.t) <= DELAI_DBL &&
-        Math.abs(e.clientX - CLIC.x) <= TOLERANCE_PX &&
-        Math.abs(e.clientY - CLIC.y) <= TOLERANCE_PX;
-      if (proche && CLIC.mot) {
-        CLIC.t = 0;                      /* la paire est consommée */
-        declencher(CLIC.mot, e.clientX, e.clientY, 'double-appui');
+        if (estClic) {
+          DIAGN.refuses++; DIAGN.zone = decrireZone(e.target);
+          journaliser('refus', '', DIAGN.zone, canal); majDiag();
+        }
         return;
       }
-      CLIC.t = t; CLIC.x = e.clientX; CLIC.y = e.clientY;
-      CLIC.mot = motAuPoint(e.clientX, e.clientY) || motDepuisElement(e.target);
+      var c = CANAUX[canal] || (CANAUX[canal] = { t: 0, x: 0, y: 0, mot: '' });
+      var t = horodatage(e);
+      var proche = (t - c.t) <= DELAI_DBL &&
+        Math.abs(e.clientX - c.x) <= TOLERANCE_PX &&
+        Math.abs(e.clientY - c.y) <= TOLERANCE_PX;
+      if (proche && c.mot) {
+        c.t = 0;                            /* la paire est consommée */
+        if (estClic) DIAGN.appuis++;
+        journaliser('paire', c.mot, '', canal);
+        declencher(c.mot, e.clientX, e.clientY, 'double-appui/' + canal);
+        return;
+      }
+      c.t = t; c.x = e.clientX; c.y = e.clientY;
+      c.mot = motAuPoint(e.clientX, e.clientY) || motDepuisElement(e.target);
+      if (estClic) { DIAGN.appuis++; journaliser('appui', c.mot, '', canal); }
     }
-    document.addEventListener('pointerdown', function () { appuiTraite = false; }, true);
-    document.addEventListener('mousedown', function () { appuiTraite = false; }, true);
-    document.addEventListener('pointerup', surAppui, true);
-    document.addEventListener('mouseup', surAppui, true);
+    document.addEventListener('pointerup', function (e) { surAppui(e, 'pointerup'); }, true);
+    document.addEventListener('mouseup', function (e) { surAppui(e, 'mouseup'); }, true);
+    /* v720 — `click` est une source de PREMIER RANG, pas un secours. C'est le
+       seul événement dont on sait qu'il arrive partout : l'ancien déclencheur
+       « clic simple » (v716) fonctionnait chez l'utilisateur alors que
+       `dblclick`, `pointerup` et `mouseup` pouvaient être avalés par WebView2
+       (le code de l'app documente le cas de `mouseup`). Deux `click`
+       rapprochés forment donc une paire, sans dépendre de `detail`. */
+    document.addEventListener('click', function (e) { surAppui(e, 'clic'); }, true);
 
-    /* Chemin 3 — compteur natif : le 2e clic d'un double-clic porte detail=2.
-       Indépendant de `dblclick` et des événements pointeur. */
+    /* Secours — compteur natif : si un seul `click` arrive mais porte
+       detail >= 2, le premier a été avalé ; on ouvre quand même. */
     document.addEventListener('click', function (e) {
       if (!e.detail || e.detail < 2) return;
       if (Date.now() - CLIC.fait < 600) return;      /* déjà ouvert */
