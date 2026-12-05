@@ -240,6 +240,18 @@ function ok(nom, cond, detail) {
   });
   ok('double-clic ouvre aussi la fiche', dbl.on && dbl.mot === 'Kenosis', JSON.stringify(dbl));
 
+  /* Régression CI : survol sans modèle IA configuré ne doit PAS produire
+     de rejet non géré (promesse dérivée de finally). */
+  await page.evaluate(() => {
+    try { state.keys = {}; state.apiKey = ''; } catch (e) {}
+    const p = document.createElement('div');
+    p.id = 'v714-nomodel'; p.textContent = 'inconnu716' + Date.now();
+    p.style.cssText = 'position:fixed;left:100px;top:300px;padding:6px;z-index:1';
+    document.body.appendChild(p);
+    p.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  });
+  await page.waitForTimeout(600);
+
   ok('aucune erreur JavaScript', erreurs.length === 0, erreurs.slice(0, 3).join(' | '));
   console.log('\nBANC V714 : ' + ok_n + ' OK / ' + ko_n + ' ECHEC');
   await browser.close();

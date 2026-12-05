@@ -75635,7 +75635,10 @@ body.theo-read #atc-nav-bar{display:none !important}
       return ai;
     })();
     EN_COURS[k] = p;
-    try { p.finally(function () { delete EN_COURS[k]; }); } catch (e) {}
+    /* 🔴 `p.finally()` crée une PROMESSE DÉRIVÉE qui rejette elle aussi :
+       même avec un catch sur p, ce dérivé non attrapé levait « Aucun modèle
+       IA configuré » dans TOUS les bancs. then(onOk, onErr) ne dérive rien. */
+    try { p.then(function () { delete EN_COURS[k]; }, function () { delete EN_COURS[k]; }); } catch (e) {}
     return p;
   }
   function prefetch(mot) {
@@ -75846,6 +75849,7 @@ body.theo-read #atc-nav-bar{display:none !important}
   setTimeout(installer, 900);
 })();
 </script>
+
 
 
 
