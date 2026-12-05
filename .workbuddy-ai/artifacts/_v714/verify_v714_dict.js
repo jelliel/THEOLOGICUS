@@ -286,18 +286,18 @@ const SEMER = (args) => {
   ok('clic simple sur un mot n\'ouvre pas la fiche (anti ARCHIVES)',
      !simple.on || simple.mot.toLowerCase() !== MOT2, JSON.stringify(simple));
 
-  /* Deux clics simples LENTS (> 450 ms) ne forment pas un double-clic. */
+  /* Deux clics vraiment espacés (> fenêtre de 700 ms) ne forment pas une paire. */
   await page.evaluate(() => { window.__v714Dict.close(); });
   await page.waitForTimeout(300);
   await page.mouse.click(c2.x, c2.y);
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(1200);
   await page.mouse.click(c2.x, c2.y);
   await page.waitForTimeout(400);
   const lent = await page.evaluate(() => {
     const card = document.getElementById('v714-card');
     return { on: card.classList.contains('on'), mot: card.dataset.mot };
   });
-  ok('deux clics espacés de 700 ms n\'ouvrent pas la fiche',
+  ok('deux clics espacés de 1200 ms n\'ouvrent pas la fiche',
      !lent.on || lent.mot.toLowerCase() !== MOT2, JSON.stringify(lent));
 
   /* Double-clic sur un contrôle d'interface : interdit, même en double. */
@@ -319,6 +319,84 @@ const SEMER = (args) => {
   });
   ok('double-clic sur un bouton n\'ouvre pas la fiche (zone interdite)',
      !surBouton.on || surBouton.mot.toLowerCase() !== MOT3, JSON.stringify(surBouton));
+
+  /* ═══════════ v719 — ROBUSTESSE DU DÉCLENCHEUR ═══════════
+     Trois hôtes différents doivent ouvrir la fiche :
+     A. double-clic LENT (600 ms) : au-delà de l'ancien seuil de 450 ms mais
+        dans le réglage système de Windows (500 ms par défaut, jusqu'à 900) ;
+     B. aucun événement POINTEUR (seulement mouseup) ;
+     C. aucun événement pointeur NI mouseup (seulement `click`, detail=2). */
+
+  async function essai(nom, mot, geste) {
+    await page.evaluate(() => { window.__v714Dict.close(); });
+    await page.waitForTimeout(500);
+    const c = await page.evaluate(SEMER, { texte: 'Le mot ' + mot + ' apparaît dans cette phrase de test.', mot: mot });
+    await page.waitForTimeout(500);
+    await geste(c);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => {
+      const card = document.getElementById('v714-card');
+      /* `diag()` n'existe pas avant v719 : le contrôle négatif doit ÉCHOUER,
+         pas planter. */
+      return { on: !!card && card.classList.contains('on'), mot: card ? card.dataset.mot : null,
+        diag: (typeof window.__v714Dict.diag === 'function') ? window.__v714Dict.diag() : {} };
+    });
+    ok(nom, r.on && String(r.mot || '').toLowerCase() === mot,
+      JSON.stringify({ on: r.on, mot: r.mot, appuis: r.diag.appuis, chemin: r.diag.chemin }));
+    return r;
+  }
+
+  /* A — double-clic lent : deux clics séparés de 600 ms */
+  await essai('double-clic LENT (600 ms) ouvre la fiche (v719)', 'lenteur719', async (c) => {
+    await page.mouse.click(c.x, c.y);
+    await page.waitForTimeout(600);
+    await page.mouse.click(c.x, c.y);
+  });
+
+  /* B — plus aucun événement pointeur : seul `mouseup` subsiste */
+  await page.evaluate(() => {
+    window.__stopPtr = function (e) { e.stopImmediatePropagation(); };
+    window.addEventListener('pointerup', window.__stopPtr, true);
+    window.addEventListener('pointerdown', window.__stopPtr, true);
+  });
+  await essai('sans événement pointeur (mouseup seul) la fiche s\'ouvre (v719)', 'pointeur719', async (c) => {
+    await page.mouse.dblclick(c.x, c.y);
+  });
+  await page.evaluate(() => {
+    window.removeEventListener('pointerup', window.__stopPtr, true);
+    window.removeEventListener('pointerdown', window.__stopPtr, true);
+  });
+
+  /* C — plus rien sauf `click` : c'est `detail = 2` qui décide */
+  await page.evaluate(() => {
+    window.__stopTout = function (e) { e.stopImmediatePropagation(); };
+    ['pointerup', 'pointerdown', 'mouseup', 'mousedown', 'dblclick'].forEach(function (t) {
+      window.addEventListener(t, window.__stopTout, true);
+    });
+  });
+  await essai('sans pointeur NI mouseup (click detail=2) la fiche s\'ouvre (v719)', 'clicdetail719', async (c) => {
+    await page.mouse.dblclick(c.x, c.y);
+  });
+  await page.evaluate(() => {
+    ['pointerup', 'pointerdown', 'mouseup', 'mousedown', 'dblclick'].forEach(function (t) {
+      window.removeEventListener(t, window.__stopTout, true);
+    });
+  });
+
+  /* D — le bloc de diagnostic du panneau 🩺 renseigne le module */
+  const diagPan = await page.evaluate(async () => {
+    if (window.__v507Diag && window.__v507Diag.ouvrir) window.__v507Diag.ouvrir();
+    await new Promise(r => setTimeout(r, 1200));
+    const bloc = document.getElementById('v714-diag');
+    const p = document.getElementById('v507-diag');
+    return { panneau: !!p && p.classList.contains('open'), bloc: !!bloc,
+      texte: bloc ? bloc.textContent.replace(/\s+/g, ' ').slice(0, 220) : null,
+      header: document.querySelectorAll('.header-controls [id^="v714"]').length };
+  });
+  ok('panneau 🩺 : bloc « Dictionnaire au double-clic » présent, rien dans le header (v719)',
+     diagPan.panneau && diagPan.bloc && /v719/.test(diagPan.texte || '') && diagPan.header === 0,
+     JSON.stringify(diagPan));
+  await page.evaluate(() => { if (window.__v507Diag && window.__v507Diag.fermer) window.__v507Diag.fermer(); });
 
   /* ── préchargement au survol sur du TEXTE RÉEL, puis double-clic en cache ── */
   await page.evaluate(() => {

@@ -18,7 +18,7 @@
       paragraphe). Il refuse maintenant tout élément de plus d'un mot. */
 (function () {
   'use strict';
-  var VERSION = 718;
+  var VERSION = 719;
   var LS_CACHE = 'theo_v714_dict';
   var CACHE = {};
   try { CACHE = JSON.parse(localStorage.getItem(LS_CACHE) || '{}') || {}; } catch (e) { CACHE = {}; }
@@ -32,10 +32,12 @@
     '#atc-bubble,#v714-card,#theo-lex-modal,.v713-modal,.v711-modal,' +
     '#archives-panel,#v159-media-panel,[class*="menu"],[class*="nav"],[class*="tab"],' +
     '[data-tab],[data-no-dict]';
-  /* v718 — fenêtre du double-clic manuel. 450 ms est la valeur usuelle des
-     systèmes ; 8 px couvre le tremblement de la souris entre deux appuis. */
-  var DELAI_DBL = 450, TOLERANCE_PX = 8;
-  var CLIC = { t: 0, x: 0, y: 0, mot: '', fait: 0 };
+  /* v719 — fenêtre du double-clic manuel. 700 ms : le réglage système de
+     Windows vaut 500 ms par défaut et peut monter à 900 ; à 450 ms on
+     refusait des doubles-clics parfaitement valides pour l'OS. 8 px couvre
+     le tremblement de la souris entre deux appuis. */
+  var DELAI_DBL = 700, TOLERANCE_PX = 8;
+  var CLIC = { t: 0, x: 0, y: 0, mot: '', fait: 0, appuis: 0 };
 
   function ech(x) {
     return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -363,16 +365,84 @@
     } catch (e) {}
     return { left: x - 14, top: y - 10, width: 28, height: 20 };
   }
-  function declencher(mot, x, y) {
+  function declencher(mot, x, y, origine) {
     var m = String(mot || '').trim();
     if (m.length < 2) return;
     CLIC.fait = Date.now();
+    DIAGN.ouvertures++;
+    DIAGN.chemin = origine || '';
+    DIAGN.mot = m;
+    DIAGN.quand = Date.now();
+    majDiag();
     ouvrirMot(m, rectDuMot(x, y));
+  }
+
+  /* ═══ v719 — SURFACE DE DIAGNOSTIC ═══
+     « Le double-clic ne fait rien » ne se diagnostique pas à distance sans
+     savoir si les appuis ARRIVENT au module. Ce bloc, dans le panneau 🩺
+     existant (aucun bouton ajouté en haut), dit : version du module, nombre
+     d'appuis vus, dernier mot, dernier chemin de déclenchement. */
+  var DIAGN = { appuis: 0, mot: '', quand: 0, ouvertures: 0, chemin: '' };
+
+  function dLigne(bon, nom, detail) {
+    return '<div class="d-l ' + (bon ? 'ok' : 'ko') + '"><span class="d-ic">' + (bon ? '✅' : '❌') + '</span>'
+      + '<span class="d-n">' + nom + '</span><span class="d-d">' + String(detail == null ? '' : detail) + '</span></div>';
+  }
+  function majDiag() {
+    try {
+      var p = document.getElementById('v507-diag');
+      if (!p || !p.classList.contains('open')) return;
+      var b = p.querySelector('.b');
+      if (!b) return;
+      var bloc = p.querySelector('#v714-diag');
+      if (!bloc) {
+        bloc = document.createElement('div');
+        bloc.id = 'v714-diag';
+        var btns = p.querySelector('.btns');
+        if (btns && btns.parentNode) btns.parentNode.insertBefore(bloc, btns);
+        else b.appendChild(bloc);
+      }
+      var c = document.getElementById('v714-card');
+      var depuis = DIAGN.quand ? Math.round((Date.now() - DIAGN.quand) / 1000) + ' s' : '—';
+      bloc.innerHTML = '<h4>Dictionnaire au double-clic</h4>'
+        + dLigne(true, 'Module', 'v' + VERSION + ' armé · fenêtre ' + DELAI_DBL + ' ms / ' + TOLERANCE_PX + ' px')
+        + dLigne(DIAGN.appuis > 0, 'Appuis reçus', DIAGN.appuis + (DIAGN.appuis ? '' : ' — aucun clic n\'atteint le module'))
+        + dLigne(!!DIAGN.ouvertures, 'Dernière ouverture', DIAGN.ouvertures
+          ? '« ' + DIAGN.mot + ' » via ' + DIAGN.chemin + ' · il y a ' + depuis
+          : 'aucune — la détection n\'a pas conclu')
+        + dLigne(!!(c && c.classList.contains('on')), 'Fiche', c && c.classList.contains('on') ? 'ouverte' : 'fermée')
+        + dLigne(true, 'Cache', Object.keys(CACHE).length + ' entrée(s)');
+    } catch (e) {}
+  }
+  function brancherDiag() {
+    try {
+      if (!window.__v507Diag || window.__v507Diag.__v714) return;
+      var vrai = window.__v507Diag.ouvrir;
+      window.__v507Diag.ouvrir = function () {
+        var r = vrai.apply(this, arguments);
+        setTimeout(majDiag, 700); setTimeout(majDiag, 1800);
+        return r;
+      };
+      window.__v507Diag.__v714 = true;
+    } catch (e) {}
   }
 
   function installer() {
     if (window.__v714Installe) return;
     window.__v714Installe = true;
+    brancherDiag();
+    /* Le raccourci Ctrl+Alt+D appelle `ouvrir` en interne : on couvre aussi
+       l'ouverture par le bouton et par le clavier. */
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('#open-diag')) {
+        setTimeout(majDiag, 700); setTimeout(majDiag, 1800);
+      }
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === 'd' || e.key === 'D')) {
+        setTimeout(majDiag, 700); setTimeout(majDiag, 1800);
+      }
+    }, true);
     /* Préchauffage : sur desktop le survol précède toujours le clic. Le mot
        est déjà en cache quand la fiche s'ouvre -> affichage immédiat. */
     document.addEventListener('mouseover', function (e) {
@@ -397,35 +467,67 @@
        d'interface (« ARCHIVES ») dont le nœud texte est isolé. Les audits
        fiables de tous les contrôles cliquables seraient fragiles : on garde
        uniquement le double-clic et le bouton 🧠 de la bulle.
-       v718 — le double-clic est désormais DÉTECTÉ À LA MAIN, parce que
-       l'événement `dblclick` n'arrive pas dans tous les hôtes. Deux appuis
-       rapprochés (450 ms, 8 px) sur un mot = un double-clic. Le garde
-       `zoneInterdite` reste en tête : un simple clic sur « ARCHIVES » ne
-       déclenche rien, même répété sur deux éléments voisins. */
-    document.addEventListener('pointerup', function (e) {
-      if (e.button !== undefined && e.button !== 0) return;   /* bouton gauche */
+       v718 — le double-clic est DÉTECTÉ À LA MAIN, parce que l'événement
+       `dblclick` n'arrive pas dans tous les hôtes.
+       v719 — trois corrections de robustesse, mesurées :
+       · le seuil de 450 ms était PLUS SERRÉ que le réglage système de Windows
+         (500 ms par défaut, réglable jusqu'à 900 ms) : un double-clic un peu
+         lent ne formait aucune paire. On passe à 700 ms, et on horodate avec
+         `event.timeStamp` (instant de l'ENTRÉE) et non `Date.now()` (instant
+         de TRAITEMENT — l'app est lourde, l'écart fausse la mesure).
+       · un même appui arrive DEUX fois (pointerup puis mouseup) : sans
+         dédoublonnage, un seul clic en compterait deux et ouvrirait la fiche.
+       · troisième chemin indépendant : `click` avec `detail >= 2`, le compteur
+         natif du navigateur. Il ne dépend ni de `dblclick` ni des pointeurs. */
+
+    function horodatage(e) {
+      var t = e && e.timeStamp;
+      return (typeof t === 'number' && t > 0) ? t : Date.now();
+    }
+    /* Un appui = down → up. Le drapeau évite de compter pointerup ET mouseup. */
+    var appuiTraite = false;
+    function surAppui(e) {
+      if (e.button !== undefined && e.button !== null && e.button > 0) return;  /* pas clic droit/milieu */
       /* Tactile : l'app a déjà son double-tap (« encadrer la sélection »).
          On ne le lui vole pas ; la fiche reste au double-clic souris/pen. */
       if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       if (zoneInterdite(e.target)) return;
-      var now = Date.now();
-      var proche = (now - CLIC.t) <= DELAI_DBL &&
+      if (appuiTraite) return;
+      appuiTraite = true;
+      CLIC.appuis++; DIAGN.appuis++;
+      var t = horodatage(e);
+      var proche = (t - CLIC.t) <= DELAI_DBL &&
         Math.abs(e.clientX - CLIC.x) <= TOLERANCE_PX &&
         Math.abs(e.clientY - CLIC.y) <= TOLERANCE_PX;
       if (proche && CLIC.mot) {
         CLIC.t = 0;                      /* la paire est consommée */
-        declencher(CLIC.mot, e.clientX, e.clientY);
+        declencher(CLIC.mot, e.clientX, e.clientY, 'double-appui');
         return;
       }
-      CLIC.t = now; CLIC.x = e.clientX; CLIC.y = e.clientY;
+      CLIC.t = t; CLIC.x = e.clientX; CLIC.y = e.clientY;
       CLIC.mot = motAuPoint(e.clientX, e.clientY) || motDepuisElement(e.target);
+    }
+    document.addEventListener('pointerdown', function () { appuiTraite = false; }, true);
+    document.addEventListener('mousedown', function () { appuiTraite = false; }, true);
+    document.addEventListener('pointerup', surAppui, true);
+    document.addEventListener('mouseup', surAppui, true);
+
+    /* Chemin 3 — compteur natif : le 2e clic d'un double-clic porte detail=2.
+       Indépendant de `dblclick` et des événements pointeur. */
+    document.addEventListener('click', function (e) {
+      if (!e.detail || e.detail < 2) return;
+      if (Date.now() - CLIC.fait < 600) return;      /* déjà ouvert */
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (zoneInterdite(e.target)) return;
+      var mot = motAuPoint(e.clientX, e.clientY) || motDepuisElement(e.target);
+      if (mot && mot.length >= 2) declencher(mot, e.clientX, e.clientY, 'click.detail');
     }, true);
 
-    /* Secours : si l'hôte ÉMET `dblclick`, on le garde (sélection plus fiable
-       sur les mots composés), mais jamais juste après la détection manuelle. */
+    /* Chemin 4 — l'événement natif, s'il est émis : la sélection y est plus
+       fiable sur les mots composés. Jamais juste après un autre chemin. */
     document.addEventListener('dblclick', function (e) {
-      if (Date.now() - CLIC.fait < 600) return;      /* déjà traité à la main */
+      if (Date.now() - CLIC.fait < 600) return;      /* déjà traité */
       if (zoneInterdite(e.target)) return;
       var sel = window.getSelection(), mot = '';
       try {
@@ -433,7 +535,7 @@
         if (s && s.length <= 40 && !/\s/.test(s)) mot = s;
       } catch (err) {}
       mot = mot || motDepuisElement(e.target) || motAuPoint(e.clientX, e.clientY);
-      if (mot && mot.length >= 2) declencher(mot, e.clientX, e.clientY);
+      if (mot && mot.length >= 2) declencher(mot, e.clientX, e.clientY, 'dblclick');
     }, false);
   }
 
@@ -450,7 +552,8 @@
     enCours: function () { return Object.keys(EN_COURS).length; },
     cache: function () { return CACHE; },
     /* v718 — exposé pour le banc : l'état de la détection manuelle. */
-    etatClic: function () { return { t: CLIC.t, mot: CLIC.mot, fait: CLIC.fait }; }
+    etatClic: function () { return { t: CLIC.t, mot: CLIC.mot, fait: CLIC.fait, appuis: CLIC.appuis }; },
+    diag: function () { return Object.assign({ version: VERSION, fenetre: DELAI_DBL, tolerance: TOLERANCE_PX }, DIAGN); }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installer);
   else setTimeout(installer, 0);
