@@ -75521,7 +75521,7 @@ body.theo-read #atc-nav-bar{display:none !important}
       paragraphe). Il refuse maintenant tout élément de plus d'un mot. */
 (function () {
   'use strict';
-  var VERSION = 721;
+  var VERSION = 722;
   var LS_CACHE = 'theo_v714_dict';
   var CACHE = {};
   try { CACHE = JSON.parse(localStorage.getItem(LS_CACHE) || '{}') || {}; } catch (e) { CACHE = {}; }
@@ -75636,11 +75636,42 @@ body.theo-read #atc-nav-bar{display:none !important}
     return null;
   }
 
+  /* v722 — le modèle ne répond pas toujours en JSON (mesuré chez
+     l'utilisateur : fiche « ⚠ réponse IA non JSON »). Une fiche doit TOUJOURS
+     montrer quelque chose : on répare ce qui est réparable, puis on retombe sur
+     le texte brut au lieu d'une erreur. */
+  function sansFence(txt) {
+    return String(txt == null ? '' : txt).trim()
+      .replace(/^```[a-zA-Z0-9_-]*\s*/, '').replace(/```\s*$/, '').trim();
+  }
+  /* Répare les deux fautes les plus fréquentes des modèles : virgule traînante
+     et retour à la ligne NON ÉCHAPPÉ à l'intérieur d'une chaîne. */
+  function reparerJson(corps) {
+    var out = '', dans = false, echap = false;
+    for (var i = 0; i < corps.length; i++) {
+      var ch = corps.charAt(i);
+      if (dans) {
+        if (echap) { out += ch; echap = false; continue; }
+        if (ch === '\\') { out += ch; echap = true; continue; }
+        if (ch === '"') { dans = false; out += ch; continue; }
+        if (ch === '\n') { out += '\\n'; continue; }
+        if (ch === '\r') { continue; }
+        if (ch === '\t') { out += '\\t'; continue; }
+        out += ch; continue;
+      }
+      if (ch === '"') { dans = true; out += ch; continue; }
+      out += ch;
+    }
+    return out.replace(/,\s*([}\]])/g, '$1');
+  }
   function extraireJson(txt) {
-    var s = String(txt || '').trim().replace(/^```[a-z]*\n?/, '').replace(/```$/, '').trim();
+    var s = sansFence(txt);
     var a = s.indexOf('{'), b = s.lastIndexOf('}');
-    if (a < 0 || b <= a) throw new Error('réponse IA non JSON');
-    return JSON.parse(s.slice(a, b + 1));
+    if (a < 0 || b <= a) throw new Error('pas de JSON');
+    var corps = s.slice(a, b + 1);
+    try { return JSON.parse(corps); } catch (e) {}
+    try { return JSON.parse(reparerJson(corps)); } catch (e2) {}
+    throw new Error('JSON illisible');
   }
 
   async function aiEntry(mot) {
@@ -75652,15 +75683,32 @@ body.theo-read #atc-nav-bar{display:none !important}
       'Ne mets aucun commentaire hors JSON.';
     /* v716 — réponse courte et bornée : on veut 8 champs JSON, pas une
        dissertation. max_tokens évite que le modèle remplisse son budget. */
-    var txt = String(await window.callLLM(cfg, [{ role: 'user', content: prompt }],
-      { temperature: 0.1, max_tokens: 320 }) || '');
-    var o = extraireJson(txt);
-    return {
-      mot: mot, langue: o.langue || '', forme: o.forme || mot,
-      translitteration: o.translitteration || '', definition: o.definition || '',
-      etymologie: o.etymologie || '', racine: o.racine || '',
-      usage: o.usage || '', references: o.references || '', source: 'ia'
-    };
+    var brut = await window.callLLM(cfg, [{ role: 'user', content: prompt }],
+      { temperature: 0.1, max_tokens: 320 });
+    var txt = (brut && typeof brut === 'object') ? JSON.stringify(brut) : String(brut == null ? '' : brut);
+    var o = null;
+    try { o = extraireJson(txt); } catch (e) { o = null; }
+    if (Array.isArray(o)) o = o[0];
+    DIAGN.ia = { json: !!(o && typeof o === 'object'), taille: txt.length, debut: txt.slice(0, 90) };
+    if (o && typeof o === 'object' && (o.definition || o.forme || o.etymologie)) {
+      return {
+        mot: mot, langue: o.langue || '', forme: o.forme || mot,
+        translitteration: o.translitteration || '', definition: o.definition || '',
+        etymologie: o.etymologie || '', racine: o.racine || '',
+        usage: o.usage || '', references: o.references || '', source: 'ia'
+      };
+    }
+    /* Repli : le modèle a répondu en prose. On affiche sa réponse telle quelle
+       plutôt qu'une erreur — c'est ce que l'utilisateur est venu chercher. */
+    var prose = sansFence(txt)
+      /* Retire l'amorce du type « Voici la définition : » (elle n'apporte rien). */
+      .replace(/^(voici|r[ée]ponse|r[ée]sultat|d[ée]finition)[^:\n]{0,40}:\s*/i, '')
+      /* Léger nettoyage markdown : la fiche est du texte, pas du HTML. */
+      .replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*]\s+/gm, '· ')
+      .replace(/\n{3,}/g, '\n\n').trim();
+    if (!prose) throw new Error('réponse vide');
+    return { mot: mot, langue: '', forme: mot, translitteration: '', definition: prose,
+      etymologie: '', racine: '', usage: '', references: '', source: 'ia · texte' };
   }
 
   function entry(mot) {
@@ -75951,6 +75999,8 @@ body.theo-read #atc-nav-bar{display:none !important}
           : 'aucune — la détection n\'a pas conclu')
         + dLigne(!!(c && c.classList.contains('on')), 'Fiche', c && c.classList.contains('on') ? 'ouverte' : 'fermée')
         + dLigne(true, 'Cache', Object.keys(CACHE).length + ' entrée(s)')
+        + (DIAGN.ia ? dLigne(DIAGN.ia.json, 'Dernière réponse IA',
+            (DIAGN.ia.json ? 'JSON' : 'prose (repli texte)') + ' · ' + DIAGN.ia.taille + ' car. · « ' + DIAGN.ia.debut + '… »') : '')
         + (JOURNAL.length ? '<h4>Derniers gestes</h4>' + JOURNAL.slice(-4).map(function (j) {
             return dLigne(j.type === 'paire', j.type, (j.mot || j.zone || '—') + (j.origine ? ' · ' + j.origine : ''));
           }).join('') : '');
@@ -76124,6 +76174,10 @@ body.theo-read #atc-nav-bar{display:none !important}
   setTimeout(installer, 900);
 })();
 </script>
+
+
+
+
 
 
 

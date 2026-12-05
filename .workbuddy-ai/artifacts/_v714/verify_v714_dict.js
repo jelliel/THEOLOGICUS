@@ -434,6 +434,44 @@ const SEMER = (args) => {
   });
   await page.waitForTimeout(400);
 
+  /* ═══════════ v722 — LE MODÈLE NE RÉPOND PAS TOUJOURS EN JSON ═══════════
+     Vécu : fiche « ⚠ réponse IA non JSON » chez l'utilisateur. Une fiche doit
+     toujours montrer quelque chose. */
+  const iaTexte = await page.evaluate(async () => {
+    const D = window.__v714Dict;
+    try {
+      state.keys = state.keys || {}; state.keys.mistral = 'sk-test'; state.apiKey = 'sk-test';
+      state.model = (typeof MODELS !== 'undefined' && MODELS[0]) ? MODELS[0].id : 'mistral-small-latest';
+    } catch (e) {}
+    const vrai = window.callLLM;
+    window.callLLM = async function () {
+      return "Bien sûr ! Voici la définition :\n\n**Spirituelle** (adjectif) — qui se rapporte à l'esprit.\nElle désigne ce qui n'est pas matériel.";
+    };
+    let r = null, err = null;
+    try { r = await D.entry('spirituelle722'); } catch (e) { err = String(e.message || e); }
+    window.callLLM = vrai;
+    return { r: r, err: err };
+  });
+  ok('réponse en PROSE : la fiche affiche le texte, jamais « non JSON » (v722)',
+     !iaTexte.err && iaTexte.r && /spirituel/i.test(iaTexte.r.definition) && iaTexte.r.source === 'ia · texte',
+     JSON.stringify(iaTexte).slice(0, 300));
+
+  const iaRepare = await page.evaluate(async () => {
+    const D = window.__v714Dict;
+    const vrai = window.callLLM;
+    /* Virgule traînante + retour à la ligne non échappé DANS la chaîne */
+    window.callLLM = async function () {
+      return '```json\n{"langue":"français","definition":"Première ligne\nDeuxième ligne","etymologie":"latin spiritus",}\n```';
+    };
+    let r = null, err = null;
+    try { r = await D.entry('reparation722'); } catch (e) { err = String(e.message || e); }
+    window.callLLM = vrai;
+    return { r: r, err: err };
+  });
+  ok('JSON abîmé (virgule traînante, saut de ligne) réparé (v722)',
+     !iaRepare.err && iaRepare.r && /Première ligne/.test(iaRepare.r.definition) && /spiritus/.test(iaRepare.r.etymologie),
+     JSON.stringify(iaRepare).slice(0, 300));
+
   /* ═══════════ v719 — ROBUSTESSE DU DÉCLENCHEUR ═══════════
      Trois hôtes différents doivent ouvrir la fiche :
      A. double-clic LENT (600 ms) : au-delà de l'ancien seuil de 450 ms mais
@@ -554,7 +592,7 @@ const SEMER = (args) => {
       header: document.querySelectorAll('.header-controls [id^="v714"]').length };
   });
   ok('panneau 🩺 : bloc « Dictionnaire au double-clic » présent, rien dans le header (v720)',
-     diagPan.panneau && diagPan.bloc && /v721/.test(diagPan.texte || '') && diagPan.header === 0,
+     diagPan.panneau && diagPan.bloc && /v722/.test(diagPan.texte || '') && diagPan.header === 0,
      JSON.stringify(diagPan));
   await page.evaluate(() => { if (window.__v507Diag && window.__v507Diag.fermer) window.__v507Diag.fermer(); });
 
