@@ -53321,6 +53321,17 @@ window.continueTradApart = async function (msgId) {
   }
   function progSet(p) { try { localStorage.setItem(CLE_PROG, JSON.stringify(p)); } catch (e) {} }
   function joursFaits(pid) { const p = prog(); return (p[pid] && p[pid].fait) || []; }
+  /* v733 - notes d'etude par jour. La cle est deja synchronisee (v731). */
+  function notesPlan(pid) { const p = prog(); return (p[pid] && p[pid].notes) || {}; }
+  function noteJour(pid, j) { return String(notesPlan(pid)[String(j)] || ''); }
+  function ecrireNote(pid, j, valeur) {
+    const p = prog();
+    p[pid] = p[pid] || { fait: [] };
+    p[pid].notes = p[pid].notes || {};
+    if (valeur) p[pid].notes[String(j)] = String(valeur);
+    else delete p[pid].notes[String(j)];
+    progSet(p);
+  }
 
   /* ── chargeurs de corpus (locaux) ── */
   async function itemsCec() {
@@ -53498,7 +53509,8 @@ window.continueTradApart = async function (msgId) {
         + '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:14px;color:#eaf4ff;font-weight:700">' + def.titre + '</div>'
         + '<div style="flex:1"></div><div style="font-size:11px;color:#8fa3b8">' + def.sous + (totalJ ? ' · ' + totalJ + ' jours' : '') + '</div></div>'
         + '<div style="margin-top:8px;height:8px;background:rgba(79,195,247,.12);border-radius:6px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#4fc3f7,#81d4fa)"></div></div>'
-        + '<div style="margin-top:4px;font-size:10.5px;color:#8fa3b8">' + fait.length + ' jour(s) lu(s)' + (totalJ ? ' · ' + pct + '%' : '') + '</div>'
+        + '<div style="margin-top:4px;font-size:10.5px;color:#8fa3b8">' + fait.length + ' jour(s) lu(s)' + (totalJ ? ' · ' + pct + '%' : '')
+        + (Object.keys(notesPlan(pid)).length ? ' · ' + Object.keys(notesPlan(pid)).length + ' note(s)' : '') + '</div>'
         + '</div>';
     });
     body.innerHTML = h;
@@ -53557,7 +53569,14 @@ window.continueTradApart = async function (msgId) {
       + '<div style="flex:1"></div>'
       + '<button class="v444-lu" style="background:' + (lu ? 'rgba(102,187,106,.3)' : 'rgba(102,187,106,.15)') + ';color:#c8e6c9;border:1px solid rgba(102,187,106,.5);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:12px">' + (lu ? '✓ Jour lu' : 'Marquer ce jour lu') + '</button>'
       + '</div>'
-      + '<div style="font-size:11px;color:#8fa3b8;margin-bottom:8px">' + tranche.length + ' lecture(s) — ' + esc(tranche[0] ? tranche[0].label : '') + (tranche.length > 1 ? ' → ' + esc(tranche[tranche.length - 1].label) : '') + '</div>';
+      + '<div style="font-size:11px;color:#8fa3b8;margin-bottom:8px">' + tranche.length + ' lecture(s) — ' + esc(tranche[0] ? tranche[0].label : '') + (tranche.length > 1 ? ' → ' + esc(tranche[tranche.length - 1].label) : '') + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'
+      + '<button class="v444-panier" style="background:rgba(79,195,247,.14);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:7px;padding:5px 10px;cursor:pointer;font-size:11px">🧺 Feuille d’étude</button>'
+      + '<button class="v444-ia" style="background:rgba(229,193,90,.14);color:#f5dfa0;border:1px solid rgba(229,193,90,.4);border-radius:7px;padding:5px 10px;cursor:pointer;font-size:11px">✧ Question à Adeodat</button>'
+      + '</div>'
+      + '<div style="margin-bottom:12px"><label for="v444-note" style="display:block;font-size:11px;color:#f5c542;margin-bottom:4px">📝 Note d’étude — jour ' + (JOUR + 1) + '</label>'
+      + '<textarea id="v444-note" rows="3" placeholder="Ce que je retiens, une question, un lien avec ma vie…" style="width:100%;box-sizing:border-box;background:rgba(10,16,28,.8);color:#eaf4ff;border:1px solid rgba(79,195,247,.3);border-radius:8px;padding:8px;font:12.5px/1.5 inherit;resize:vertical">' + esc(noteJour(PLAN, JOUR)) + '</textarea>'
+      + '<div style="font-size:10px;color:#8fa3b8;margin-top:3px" id="v444-note-etat">Enregistré automatiquement</div></div>';
     tranche.forEach(it => {
       h += '<div style="margin:8px 0;padding:9px 12px;border:1px solid rgba(79,195,247,.16);border-radius:8px;background:rgba(12,20,36,.5)">'
         + '<div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#f5c542;margin-bottom:3px">' + esc(it.label) + '</div>'
@@ -53580,6 +53599,46 @@ window.continueTradApart = async function (msgId) {
       if (i < 0) { let nj = JOUR + 1; while (nj < TOTAL_J && f.includes(nj)) nj++; if (nj < TOTAL_J) JOUR = nj; }
       renduJour();
     };
+    /* v733 - note : sauvegarde au changement et a la perte de focus, jamais
+       sur chaque frappe (le throttling de atcPersist a appris la lecon). */
+    const zoneNote = body.querySelector('#v444-note');
+    const etatNote = body.querySelector('#v444-note-etat');
+    if (zoneNote) {
+      const enregistrer = () => {
+        ecrireNote(PLAN, JOUR, zoneNote.value);
+        if (etatNote) etatNote.textContent = 'Enregistré à ' + new Date().toLocaleTimeString('fr-FR');
+      };
+      zoneNote.addEventListener('change', enregistrer);
+      zoneNote.addEventListener('blur', enregistrer);
+    }
+    const btnPanier = body.querySelector('.v444-panier');
+    if (btnPanier) btnPanier.addEventListener('click', () => {
+      try {
+        /* v189 n'utilise que s.text (il recalcule src depuis s.range) :
+           l'identification du plan DOIT etre dans le texte, sinon l'entre
+           s'appelle « Selection » et perd son origine. */
+        const entete = 'Plan ' + def.titre + ' — jour ' + (JOUR + 1) + '\n\n';
+        const texte = entete + tranche.map(it => (it.label || '') + '\n' + (it.t || '')).join('\n\n').slice(0, 8000 - entete.length);
+        if (window.__v189BasketAdd) {
+          window.__v189BasketAdd({ text: texte });
+          if (window.toast) window.toast('🧺 Lecture du jour ajoutée à la feuille d’étude', 'success');
+        } else if (window.toast) window.toast('Feuille d’étude indisponible', 'error');
+      } catch (e) { if (window.toast) window.toast('Ajout impossible', 'error'); }
+    });
+    const btnIa = body.querySelector('.v444-ia');
+    if (btnIa) btnIa.addEventListener('click', () => {
+      try {
+        const A = window.__v564Adeodat;
+        if (!A || typeof A.envoyer !== 'function') { if (window.toast) window.toast('Adeodat indisponible', 'error'); return; }
+        const passage = tranche.map(it => (it.label || '') + ' : ' + String(it.t || '').slice(0, 900)).join('\n\n');
+        const note = noteJour(PLAN, JOUR);
+        A.ouvrir();
+        A.envoyer('Je prépare une séance d’étude sur « ' + def.titre + ' », jour ' + (JOUR + 1)
+          + '. Voici le passage :\n' + passage
+          + (note ? '\n\nMa note : ' + note : '')
+          + '\n\nDonne-moi : le contexte, 3 points clés, une question de compréhension et une application concrète.');
+      } catch (e) { if (window.toast) window.toast('Envoi impossible', 'error'); }
+    });
   }
 
   function ouvre() { ensureModal(); PLAN = null; ITEMS = null; renduCartes(); }
@@ -53598,7 +53657,8 @@ window.continueTradApart = async function (msgId) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bouton);
   else bouton();
 
-  window.__v444Plans = { ouvre: ouvre, ouvrePlan: ouvrePlan, PLANS: PLANS, prog: prog, itemsCec: itemsCec };
+  window.__v444Plans = { ouvre: ouvre, ouvrePlan: ouvrePlan, PLANS: PLANS, prog: prog, itemsCec: itemsCec,
+                         notesPlan: notesPlan, noteJour: noteJour, ecrireNote: ecrireNote };
 })();
 </script>
 <script id="v445-fiche">
