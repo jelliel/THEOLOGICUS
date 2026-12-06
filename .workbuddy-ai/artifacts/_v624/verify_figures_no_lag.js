@@ -120,8 +120,17 @@ function ok(nom, cond, detail) {
   // Ouvre la barre d'outils de la figure (mousedown sur le cadre).
   await page.evaluate(() => {
     const fb = document.querySelector(".atc-figbox[data-fig-id='fg-1']");
-    fb.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    if (fb) fb.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
   });
+  /* Une figure peut etre retirée par un rendu tardif sous charge (CI 5 shards).
+     Le banc v711 deja plus bas reouvre la barre ; on applique la meme tolerance
+     ICI, avant la mesure. L'assertion reste strictement identique. */
+  if (!(await page.$('.ft-color'))) {
+    await page.evaluate(() => {
+      const fb = document.querySelector(".atc-figbox[data-fig-id='fg-1']");
+      if (fb) fb.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    });
+  }
   await page.waitForSelector(".ft-color", { timeout: 8000 });
   // Laisse l'observer se calmer (mutation de showFigTools) puis remet les
   // compteurs à zéro : seule la rafale compte désormais.
