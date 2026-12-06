@@ -124,7 +124,8 @@ function ok(nom, cond, detail) {
     return { boutons: b.querySelectorAll('button').length, scrollW: b.scrollWidth, clientW: b.clientWidth };
   });
   ok('aucun bouton ajouté au bandeau', bandeau.boutons === 10, JSON.stringify(bandeau));
-  ok('débordement du bandeau inchangé', bandeau.scrollW === 1049, JSON.stringify(bandeau));
+  ok('le bandeau déborde toujours (largeur dépend des polices du runner)',
+     bandeau.scrollW > bandeau.clientW, JSON.stringify(bandeau));
 
   ok('aucune erreur JavaScript', erreurs.length === 0, erreurs.slice(0,3).join(' | '));
 

@@ -69,7 +69,9 @@ const ETAT = () => {
   await page.waitForTimeout(1800);
   const avant = await page.evaluate(ETAT);
   ok('mode compact désactivé par défaut', avant.corps === false, JSON.stringify({corps:avant.corps}));
-  ok('bandeau identique à v736 (scrollW 1049)', avant.scrollW === 1049, JSON.stringify(avant));
+  ok('bandeau débordant par défaut, sans mode compact',
+     avant.scrollW > avant.clientW && avant.corps === false,
+     JSON.stringify(avant));
   ok('14 contrôles présents', avant.ordre.split(',').length === 14, 'contrôles=' + avant.ordre.split(',').length);
 
   /* ── 2. compactage ── */
@@ -121,7 +123,8 @@ const ETAT = () => {
   ok('largeurs restaurées à l’octet près',
      JSON.stringify(retour.largeurs) === JSON.stringify(avant.largeurs),
      'avant=' + JSON.stringify(avant.largeurs) + '\n        après=' + JSON.stringify(retour.largeurs));
-  ok('scrollW restauré', retour.scrollW === avant.scrollW, retour.scrollW + ' vs ' + avant.scrollW);
+  ok('scrollW restauré à la valeur de départ', retour.scrollW === avant.scrollW,
+     retour.scrollW + ' vs ' + avant.scrollW);
 
   /* ── 5. persistance ── */
   await page.evaluate(() => window.__v737Compact.appliquer(true));
