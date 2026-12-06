@@ -20,7 +20,26 @@ CORPUS = [
     "biblelt",    # Vulgate Clémentine (v450)
     "syriaque",   # Peshitta vocalisée + lexique (v451)
     "ffmpeg",     # script worker de ffmpeg.wasm, servi par l'app (v455)
+    # v728 — tradition/ (Pères de l'Église, Sefaria, Talmud, Valtorta, doctrines,
+    # beliefmap, tafsir). Il était chargé par l'application mais ABSENT de l'APK :
+    # sur Android, ces six fonctionnalités répondaient 404 en silence, et
+    # `verifier_assets.py` ne le voyait pas (voir controle_assets : son
+    # heuristique exige un .js au PREMIER NIVEAU, et tradition/ n'en a aucun).
+    # C'est la TROISIÈME occurrence du défaut décrit en tête de fichier
+    # (biblelt, syriaque, puis tradition).
+    "tradition",
 ]
+
+# Dossiers copiés RÉCURSIVEMENT (sous-dossiers inclus). Les autres corpus sont
+# des tranches .js/.json au premier niveau, copiées à plat par build_windows.py.
+RECURSIF = ["tradition"]
+
+# Sous-dossiers à ne JAMAIS embarquer, même s'ils existent dans le dépôt.
+# `tradition/cache` est un cache local de travail (4,7 Mo, 147 fichiers) : la CI
+# le supprime du build Windows, l'APK doit faire de même.
+EXCLURE_SOUS_DOSSIERS = {
+    "tradition": ["cache"],
+}
 
 # Dossiers qui ressemblent à des données mais ne sont PAS embarqués
 # (outillage, artefacts, sources de développement).

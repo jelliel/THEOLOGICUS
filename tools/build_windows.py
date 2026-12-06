@@ -173,6 +173,17 @@ def main(argv):
     for d in CORPUS:
         src_dir = os.path.join(ROOT, d)
         dst_dir = os.path.join(dist, d)
+        # v728 — un corpus RÉCURSIF (tradition/) n'a aucun .js au premier
+        # niveau : le garde-fou ci-dessous l'aurait fait échouer, et la copie à
+        # plat aurait de toute façon perdu ses sous-dossiers (qtafsir, cc,
+        # talmud…). On le copie en arbre, sans son cache de travail.
+        if d in getattr(corpus_list, "RECURSIF", []):
+            exclure = getattr(corpus_list, "EXCLURE_SOUS_DOSSIERS", {}).get(d, [])
+            ignorer = shutil.ignore_patterns(*exclure) if exclure else None
+            shutil.copytree(src_dir, dst_dir, ignore=ignorer)
+            n = sum(len(fs) for _, _, fs in os.walk(dst_dir))
+            log("    %-12s %3d fichier(s) (récursif)" % (d + "/", n))
+            continue
         js = glob.glob(os.path.join(src_dir, "*.js"))
         if not js:
             log("[X] Aucun .js dans %s/ — corpus manquant ou non construit." % d)

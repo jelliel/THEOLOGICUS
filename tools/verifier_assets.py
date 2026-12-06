@@ -77,6 +77,48 @@ def controle_assets():
 # v504 — contrôles d'intégrité du CONTENU des corpus (pas seulement le nombre).
 # Un fichier vide, tronqué ou mal encodé passait inaperçu : la tranche existait,
 # mais l'app ne pouvait rien en lire.
+def controle_assets_references():
+    """Tout dossier que l'APPLICATION charge doit être embarqué.
+
+    v728 — `controle_assets` ne détecte un dossier de données que s'il contient
+    un `.js` au PREMIER NIVEAU. `tradition/` n'en a aucun (que des .json et des
+    sous-dossiers) : il n'était donc jamais signalé, et l'APK 4.0.768 a été
+    publié sans lui — Pères de l'Église, Sefaria, Talmud, Valtorta, doctrines
+    et beliefmap répondaient 404 sur Android, en silence, CI verte.
+
+    Ce contrôle ne devine plus : il lit les chemins d'assets écrits dans
+    THEOLOGICUS.html et exige que chaque dossier racine référencé soit dans
+    CORPUS (ou explicitement dans IGNORES).
+
+    LIMITE ASSUMÉE : seuls les chemins LITTERAUX sont vus. Un dossier chargé
+    uniquement par construction dynamique (`'x/' + var`) sans aucun exemple
+    littéral échappe à ce contrôle. C'est un filet, pas une preuve d'exhaustivité.
+    """
+    erreurs, infos = [], []
+    p = os.path.join(ROOT, 'THEOLOGICUS.html')
+    if not os.path.isfile(p):
+        return erreurs, infos
+    html = io.open(p, encoding='utf-8', errors='replace').read()
+    # <dossier>/<fichier>.<ext> entre guillemets, sans schéma (pas de "://").
+    motif = re.compile(
+        r"""['"]([A-Za-z0-9_-]+)/([A-Za-z0-9_./-]+\.(?:js|json|css|png|jpg|jpeg|gif|svg|woff2?|ttf|otf|html))['"]""")
+    dossiers = {}
+    for m in motif.finditer(html):
+        dossiers.setdefault(m.group(1), set()).add(m.group(0))
+    non_embarques = []
+    for d in sorted(dossiers):
+        if d in CORPUS or d in IGNORES:
+            continue
+        if not os.path.isdir(os.path.join(ROOT, d)):
+            continue  # chemin externe ou inexistant : hors de ce contrôle
+        non_embarques.append(d)
+        erreurs.append(
+            "dossier chargé par l'app mais NON EMBARQUÉ : %s (ex. %s) — "
+            "ajouter dans tools/corpus_list.py" % (d, sorted(dossiers[d])[0]))
+    infos.append('%d dossier(s) racine référencé(s) par des chemins littéraux' % len(dossiers))
+    return erreurs, infos
+
+
 def controle_corpus():
     """Chaque tranche de corpus doit être non vide, en UTF-8 valide, d'une taille
     plausible. On échantillonne la première ET la dernière tranche (les plus
@@ -248,9 +290,9 @@ def controle_bancs_assertions_dom():
 
 def main():
     erreurs, infos = [], []
-    for controle in (controle_assets, controle_corpus, controle_copie_embarquee,
-                     controle_fins_de_ligne, controle_modules, controle_bancs,
-                     controle_bancs_assertions_dom):
+    for controle in (controle_assets, controle_assets_references, controle_corpus,
+                     controle_copie_embarquee, controle_fins_de_ligne, controle_modules,
+                     controle_bancs, controle_bancs_assertions_dom):
         e, i = controle()
         erreurs += e
         infos += i

@@ -73,7 +73,11 @@ def main() -> int:
         if not os.path.isdir(s):
             print("ERREUR : dossier source manquant : " + d)
             return 1
-        shutil.copytree(s, os.path.join(OUT, d))
+        # v728 — `tradition/cache` ne doit jamais voyager dans l'APK (le build
+        # Windows le supprime déjà). copytree sans `ignore` l'embarquait.
+        exclure = corpus_list.EXCLURE_SOUS_DOSSIERS.get(d, [])
+        ignorer = shutil.ignore_patterns(*exclure) if exclure else None
+        shutil.copytree(s, os.path.join(OUT, d), ignore=ignorer)
 
     # 4) Controles de coherence
     ok = True
