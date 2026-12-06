@@ -31524,33 +31524,52 @@ initTafsirVerseTooltip();
         llmMsgs.push({ role: 'system', content: buildSystemPrompt() });
       }
       llmMsgs.push({ role: 'user', content: prompt });
-      console.log('[DIAG] runCommentLLM: calling callLLM with ' + llmMsgs.length + ' msgs, opts=' + JSON.stringify({ temperature: 0.6, max_tokens: 800 }));
+      console.log('[DIAG] runCommentLLM: calling callLLM with ' + llmMsgs.length + ' msgs, opts=' + JSON.stringify({ temperature: 0.6, max_tokens: 4000 }));
       /* v126l — Mistral gratuit peut rester bloqué en 429 (quota) pendant que
          la clé Agnes d'AI VIDEO, elle, répond. Un commentaire qui échoue sur
          une limite de quota n'est pas une erreur définitive : on retente une
          fois via Agnes chat si une clé Agnes est disponible. */
-      const _race60 = (c) => Promise.race([
-        callLLM(c, llmMsgs, { temperature: 0.6, max_tokens: 800 }),
+      const _race60 = (c, maxTok) => Promise.race([
+        callLLM(c, llmMsgs, { temperature: 0.6, max_tokens: maxTok }),
         new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT: callLLM n’a pas répondu en 60s (hlId=' + ann.id + ')')), 60000))
       ]);
-      let reply;
-      try {
-        reply = await _race60(cfg);
-      } catch (ePrim) {
-        /* v441 — chaîne complète : Agnes (si clé) puis Ollama local (si
-           joignable). Le premier fournisseur de secours qui répond gagne. */
-        const chaine = cfgChaineSecours(cfg);
-        if (!chaine.length) throw ePrim;
-        let reussi = false; let derniere = ePrim;
-        for (const secours of chaine) {
-          try {
-            console.log('[DIAG] runCommentLLM: primaire a échoué (' + (ePrim && ePrim.message) + ') — repli ' + (secours.providerId || '?'));
-            reply = await _race60(secours);
-            reussi = true;
-            break;
-          } catch (eSec) { derniere = eSec; }
+      /* v729 — BUDGET DE JETONS. Mesuré sur agnes-2.5-flash : c'est un modèle de
+         RAISONNEMENT — il écrit d'abord `reasoning_content`, puis `content`. Avec
+         max_tokens: 800 la réflexion consommait tout le budget et l'API répondait
+         HTTP 200 / finish_reason: "length" / content: "" — 2 fois sur 10 en mesure.
+         `callLLM` renvoie alors '' SANS erreur : le commentaire était enregistré VIDE
+         (a: "", error: null) et l'utilisateur voyait « Commentaire vide ou non finalisé ».
+         À 4000 jetons : 0 vide sur 10 (raisonnement mesuré jusqu'à 5148 caractères). */
+      const _essayer = async (maxTok) => {
+        try {
+          return await _race60(cfg, maxTok);
+        } catch (ePrim) {
+          /* v441 — chaîne complète : Agnes (si clé) puis Ollama local (si
+             joignable). Le premier fournisseur de secours qui répond gagne. */
+          const chaine = cfgChaineSecours(cfg);
+          if (!chaine.length) throw ePrim;
+          let derniere = ePrim;
+          for (const secours of chaine) {
+            try {
+              console.log('[DIAG] runCommentLLM: primaire a échoué (' + (ePrim && ePrim.message) + ') — repli ' + (secours.providerId || '?'));
+              return await _race60(secours, maxTok);
+            } catch (eSec) { derniere = eSec; }
+          }
+          throw derniere;
         }
-        if (!reussi) throw derniere;
+      };
+      let reply = await _essayer(4000);
+      /* v729 — une réponse VIDE n'est pas un succès. Seconde tentative avec un
+         budget plus large ; si elle échoue encore, on LÈVE une erreur au lieu
+         d'enregistrer un commentaire vide sans explication. */
+      if (!String(reply || '').trim()) {
+        console.log('[DIAG] runCommentLLM: réponse VIDE à 4000 — nouvelle tentative à 8000 jetons');
+        reply = await _essayer(8000);
+      }
+      if (!String(reply || '').trim()) {
+        throw new Error('Le modèle n’a rien renvoyé (réponse vide, deux tentatives). '
+          + 'Un modèle de raisonnement consomme son budget en réflexion : '
+          + 'choisissez un modèle plus direct dans PARAMÈTRES ⚙ > Modèle.');
       }
       console.log('[DIAG] runCommentLLM: reply received len=' + (reply ? reply.length : 0));
       ann.a = reply; ann.loading = false; ann.error = null;
