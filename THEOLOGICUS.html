@@ -51585,6 +51585,8 @@ window.continueTradApart = async function (msgId) {
     'theo_tm_v1',                /* mémoire de traduction unifiée */
     'theo_v171_tr',              /* cache Pères FR */
     'theo_v193_ai',              /* cache traduction IA */
+    'v444_plans_progress',       /* v731 - progression des plans de lecture */
+    'v581_parcours_v1',          /* v731 - progression des parcours patristiques */
     'theologicus_currentChatId'  /* conversation courante */
     /* v522 — la corbeille des conversations reste LOCALE (non synchronisée) :
        inutile de dupliquer sur le magasin partagé des contenus SUPPRIMÉS, et
@@ -53391,12 +53393,15 @@ window.continueTradApart = async function (msgId) {
     Object.keys(PLANS).forEach(pid => {
       const def = PLANS[pid];
       const fait = (p[pid] && p[pid].fait) || [];
-      const pct = def.totalJ ? Math.round(100 * fait.length / def.totalJ) : 0;
+      /* v731 - le total peut venir d'une session precedente : def.totalJ
+         n'existe que si le plan a ete ouvert DANS CETTE page. */
+      const totalJ = def.totalJ || ((p[pid] && p[pid].totalJ) || 0);
+      const pct = totalJ ? Math.round(100 * fait.length / totalJ) : 0;
       h += '<div class="v444-carte" data-plan="' + pid + '" style="cursor:pointer;margin:10px 0;padding:14px 16px;border:1px solid rgba(79,195,247,.3);border-radius:10px;background:rgba(12,20,36,.55)">'
         + '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:14px;color:#eaf4ff;font-weight:700">' + def.titre + '</div>'
-        + '<div style="flex:1"></div><div style="font-size:11px;color:#8fa3b8">' + def.sous + (def.totalJ ? ' · ' + def.totalJ + ' jours' : '') + '</div></div>'
+        + '<div style="flex:1"></div><div style="font-size:11px;color:#8fa3b8">' + def.sous + (totalJ ? ' · ' + totalJ + ' jours' : '') + '</div></div>'
         + '<div style="margin-top:8px;height:8px;background:rgba(79,195,247,.12);border-radius:6px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#4fc3f7,#81d4fa)"></div></div>'
-        + '<div style="margin-top:4px;font-size:10.5px;color:#8fa3b8">' + fait.length + ' jour(s) lu(s)' + (def.totalJ ? ' · ' + pct + '%' : '') + '</div>'
+        + '<div style="margin-top:4px;font-size:10.5px;color:#8fa3b8">' + fait.length + ' jour(s) lu(s)' + (totalJ ? ' · ' + pct + '%' : '') + '</div>'
         + '</div>';
     });
     body.innerHTML = h;
@@ -53413,6 +53418,13 @@ window.continueTradApart = async function (msgId) {
     } catch (e) { body.innerHTML = '<div style="color:#ff8a80;padding:20px">Corpus indisponible : ' + esc(e.message) + '</div>'; return; }
     TOTAL_J = Math.max(1, Math.ceil(ITEMS.length / def.tranche));
     def.totalJ = TOTAL_J;
+    /* v731 - persister le total : sinon la carte retombe a 0 % au
+       prochain chargement de la page. */
+    try {
+      const _p = prog();
+      _p[pid] = _p[pid] || { fait: [] };
+      if (_p[pid].totalJ !== TOTAL_J) { _p[pid].totalJ = TOTAL_J; progSet(_p); }
+    } catch (e) {}
     const fait = joursFaits(pid);
     JOUR = 0;
     while (JOUR < TOTAL_J && fait.includes(JOUR)) JOUR++;
@@ -67715,6 +67727,17 @@ var qrcode = function() {
   const CLES = ["eucharistie", "trinite", "marie", "bapteme", "eglise", "croix"];
 
   let modal = null, themeVue = null, etape = 0;
+  /* v731 - progression persistee : avant, ce module n'ecrivait RIEN,
+     toute progression etait perdue a la fermeture. */
+  var CLE_V581 = 'v581_parcours_v1';
+  function prog581() { try { return JSON.parse(localStorage.getItem(CLE_V581) || '{}') || {}; } catch (e) { return {}; } }
+  function prog581Set(p) { try { localStorage.setItem(CLE_V581, JSON.stringify(p)); } catch (e) {} }
+  function etapeAtteinte(k) { const p = prog581(); return (p[k] && typeof p[k].etape === 'number') ? p[k].etape : -1; }
+  function marquer(k, n) {
+    const p = prog581();
+    const cur = (p[k] && typeof p[k].etape === 'number') ? p[k].etape : -1;
+    if (n > cur) { p[k] = { etape: n }; prog581Set(p); }
+  }
   function panneau() {
     if (modal) return modal;
     modal = document.createElement("div");
@@ -67730,16 +67753,27 @@ var qrcode = function() {
     const corps = document.getElementById("v581-corps");
     let h = '<div class="liste">';
     CLES.forEach(function (k) {
-      h += '<div class="theme" data-t="' + k + '">📖 <b>' + THEMES[k].nom + '</b> <span style="opacity:.6">· ' + THEMES[k].etapes.length + ' étapes</span></div>';
+      const _att = etapeAtteinte(k), _tot = THEMES[k].etapes.length;
+      const _fait = _att >= _tot - 1;
+      const _lib = _fait ? '✓ parcouru' : (_att >= 0 ? 'reprise à ' + (_att + 1) + '/' + _tot : 'non commencé');
+      h += '<div class="theme" data-t="' + k + '">📖 <b>' + THEMES[k].nom + '</b> <span style="opacity:.6">· ' + _tot + ' étapes</span>'
+        + ' <span style="margin-left:6px;font-size:.7rem;color:' + (_fait ? '#7bd88f' : 'var(--ui-accent,#e5c15a)') + '">' + _lib + '</span></div>';
     });
     h += '</div><div style="font-size:.62rem;color:var(--ui-dim,#8a8896);margin-top:.5rem">Citations patristiques notoires dans des traductions courantes — les œuvres sont indiquées pour aller plus loin.</div>';
     corps.innerHTML = h;
     corps.querySelectorAll(".theme").forEach(function (el) {
-      el.addEventListener("click", function () { etape = 0; renderEtapes(el.getAttribute("data-t")); });
+      el.addEventListener("click", function () {
+        const _k = el.getAttribute("data-t");
+        const _n = THEMES[_k].etapes.length;
+        const _a = etapeAtteinte(_k);
+        etape = (_a < 0 || _a >= _n - 1) ? 0 : _a;   /* jamais ouvert ou termine -> depuis le debut */
+        renderEtapes(_k);
+      });
     });
   }
   function renderEtapes(k) {
     themeVue = k;
+    try { marquer(k, etape); } catch (e) {}
     const T = THEMES[k];
     const corps = document.getElementById("v581-corps");
     const e = T.etapes[etape];
@@ -67795,7 +67829,7 @@ var qrcode = function() {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
   const ivM = setInterval(function () { menuEntry(); if (document.getElementById("v581-menu-entry")) clearInterval(ivM); }, 800);
-  window.__v581Parcours = { ouvrir: ouvrir, themes: function () { return CLES.map(function (k) { return { k: k, nom: THEMES[k].nom, n: THEMES[k].etapes.length }; }); } };
+  window.__v581Parcours = { ouvrir: ouvrir, themes: function () { return CLES.map(function (k) { return { k: k, nom: THEMES[k].nom, n: THEMES[k].etapes.length, etape: etapeAtteinte(k) }; }); }, prog: prog581 };
 })();
 
 </script>
