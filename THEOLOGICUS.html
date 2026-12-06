@@ -61528,7 +61528,7 @@ window.continueTradApart = async function (msgId) {
       'open-settings-modal','new-chat','clear-chat','clear-annotations',
       'compress-context-btn','open-corbeille','open-archives-desktop',
       'v35-archives-top','open-stats-modal','v37-translit-toggle',
-      'v105-deplacer-toggle','v158-aa-btn','open-gauge-modal'] }
+      'v105-deplacer-toggle','v158-aa-btn','open-gauge-modal','v39-fx-toggle','v737-toggle'] }
   ];
   var ID_GROUPE = {};
   GROUPES.forEach(function (g) { g.ids.forEach(function (id) { ID_GROUPE[id] = g.nom; }); });
@@ -76821,6 +76821,106 @@ body.theo-read #atc-nav-bar{display:none !important}
     var s = document.getElementById('v736-rapide-body');
     return s ? Array.prototype.map.call(s.querySelectorAll('.v736-item'), function (b) { return b.getAttribute('data-v736'); }) : [];
   } };
+})();
+</script>
+
+<script id="v737-bandeau-compact">
+/* v737 — MODE COMPACT OPTIONNEL DU BANDEAU.
+   Désactivé par défaut : aucun changement de style ni de DOM tant que
+   l'utilisateur ne l'active pas depuis la palette. Les boutons ne sont jamais
+   retirés : v598 continue de les indexer tous. */
+(function () {
+  'use strict';
+  if (window.__v737Compact) return;
+  window.__v737Compact = true;
+
+  var CLE = 'theologicus_bandeau_compact_v1';
+  var CIBLES = ['open-diag','open-rapid','open-corbeille','open-presets','v155-atelier-btn','v159-media-btn'];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function actif() { try { return localStorage.getItem(CLE) === '1'; } catch (e) { return false; } }
+  function ecrire(on) { try { localStorage.setItem(CLE, on ? '1' : '0'); } catch (e) {} }
+
+  function style() {
+    if (document.getElementById('v737-css')) return;
+    var s = document.createElement('style');
+    s.id = 'v737-css';
+    var regles = '';
+    CIBLES.forEach(function (id) {
+      regles += 'body.v737-compact #' + id + '{font-size:0!important;min-width:30px!important;padding:5px 7px!important}'
+        + 'body.v737-compact #' + id + '::before{content:attr(data-v737-ico);font-size:14px;line-height:1}';
+    });
+    s.textContent = regles
+      + 'body.v737-compact .header-controls{gap:4px}'
+      + '#v737-compact-btn{background:rgba(79,195,247,.15);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:6px;padding:4px 9px;cursor:pointer;font-size:11px}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  function appliquer(on) {
+    document.body.classList.toggle('v737-compact', !!on);
+    ecrire(on);
+    var b = document.getElementById('v737-compact-btn');
+    if (b) b.textContent = on ? '∘ ÉTENDRE' : '⋯ COMPACTER';
+    try { window.dispatchEvent(new Event('theo:bandeau-compact')); } catch (e) {}
+    /* v598 recalcule son débordement via ResizeObserver ; on l'appelle aussi
+       explicitement pour ne pas dépendre du délai du ResizeObserver. */
+    setTimeout(function () { try { window.__v598Overflow.compute(); } catch (e) {} }, 30);
+  }
+
+  function mesure() {
+    var b = document.querySelector('.header-controls');
+    return b ? { scrollW: b.scrollWidth, clientW: b.clientWidth,
+                 reste: Math.round(b.scrollWidth - b.clientWidth) } : null;
+  }
+
+  function init() {
+    style();   /* v737b — la feuille doit exister AVANT tout basculement */
+    /* poses les icones SANS changer le texte visible en mode normal */
+    CIBLES.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || el.getAttribute('data-v737-ico')) return;
+      var t = String(el.textContent || '').trim();
+      /* Array.from : un emoji comme 🗑 est une paire de surrogate ; \S
+         le couperait en deux et l'icône compacte s'afficherait en mojibake. */
+      var ico = Array.from(t)[0] || '•';
+      el.setAttribute('data-v737-ico', ico);
+    });
+
+    if (window.__v535Palette && !window.__v535Palette._v737) {
+      window.__v535Palette._v737 = true;
+      var P = window.__v535Palette;
+      var origEntrees = P.entrees;
+      P.entrees = function () {
+        var liste = origEntrees();
+        if (liste.some(function (e) { return e.id === 'v737-toggle'; })) return liste;
+        var btn = document.createElement('button');
+        btn.id = 'v737-compact-btn';
+        btn.className = 'hud-btn';
+        btn.title = 'Compacter le bandeau — reduz les libellés, garde toutes les commandes';
+        btn.textContent = actif() ? '∘ ÉTENDRE' : '⋯ COMPACTER';
+        btn.addEventListener('click', function () { appliquer(!actif()); });
+        /* hors du header : conteneur palette deja masque (v550) */
+        var cache = document.getElementById('v550-modales-palette');
+        (cache || document.body).appendChild(btn);
+        return liste.concat([{ id: 'v737-toggle', label: actif() ? '∘ ÉTENDRE le bandeau' : '⋯ COMPACTER le bandeau',
+                               titre: 'Afficher moins de texte dans la barre d’outils', el: btn,
+                               mots: 'compact bandeau reduce toolbar' }]);
+      };
+      P.recharge();
+    }
+
+    if (actif()) appliquer(true);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else setTimeout(init, 0);
+  setTimeout(init, 800);
+  setTimeout(init, 2000);
+
+  window.__v737Compact = { actif: actif, appliquer: appliquer, mesure: mesure, cibles: function () { return CIBLES.slice(); } };
 })();
 </script>
 
