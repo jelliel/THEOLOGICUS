@@ -13169,9 +13169,42 @@ async function readLLMJson(res, model) {
   }
 }
 
-async function callLLM(cfg, messages, opts) {
+/* v730 — UN MODÈLE DE RAISONNEMENT PARTAGE SON BUDGET ENTRE LA RÉFLEXION ET
+   LA RÉPONSE. Quand la réflexion l'épuise, le fournisseur répond HTTP 200 avec
+   finish_reason: "length" et content: "" — un SUCCÈS SILENCIEUX : `callLLM`
+   renvoyait '' sans erreur et l'appelant enregistrait ce vide comme un
+   résultat valide (vécu : commentaire « Add to chat » vide, fiche
+   dictionnaire « réponse vide »).
+   Mesuré sur agnes-2.5-flash, 10 appels identiques au même prompt :
+     max_tokens=800  -> 2/10 vides (raisonnement jusqu'à 3073 caractères)
+     max_tokens=4000 -> 0/10 vides (raisonnement jusqu'à 5148 caractères)
+   On détecte la signature et on RETENTE une fois avec un budget plus large.
+   La détection ne se déclenche QUE si le texte est VIDE : une réponse normale
+   n'est jamais touchée. */
+function _theoBudgetReessai(maxTok) {
+  const n = Number(maxTok) || 0;
+  /* Les sondes (1, 5, 8, 16 jetons) ne demandent pas de contenu : les retenter
+     coûterait une vraie requête pour rien. */
+  if (n < 100) return n;
+  return Math.max(n * 2, 4000);
+}
+function _theoReponseTronquee(data, texte) {
+  if (String(texte == null ? '' : texte).trim() !== '') return false;
+  try {
+    const c = data && data.choices && data.choices[0];
+    if (c && (c.finish_reason === 'length' || c.finish_reason === 'max_tokens')) return true;
+    const m = (c && c.message) || {};
+    if (m.reasoning_content || m.reasoning) return true;
+    if (data && data.stop_reason === 'max_tokens') return true;
+    if (data && Array.isArray(data.content) &&
+        data.content.some(function (p) { return p && (p.type === 'thinking' || p.type === 'redacted_thinking'); })) return true;
+    if (data && data.status === 'incomplete') return true;
+  } catch (e) {}
+  return false;
+}
+
+async function _theoAppelLLM(cfg, messages, opts, maxTok) {
   const fmt = cfg.format || 'chat-completions';
-  const maxTok = (opts && opts.max_tokens) || 4096;
   const temp = (opts && opts.temperature !== undefined) ? opts.temperature : 0.7;
 
   if (fmt === 'anthropic') {
@@ -13187,7 +13220,7 @@ async function callLLM(cfg, messages, opts) {
     const data = await readLLMJson(res, cfg.model);
     const outA = (data.content || []).map(p => p.text || '').join('') || '';
     try { if (window.__theoCountUsage) window.__theoCountUsage(cfg.model, _theoMsgChars(messages), outA.length, data.usage || null); } catch (e) {}
-    return outA;
+    return { texte: outA, tronque: _theoReponseTronquee(data, outA) };
   }
 
   if (fmt === 'responses') {
@@ -13211,7 +13244,7 @@ async function callLLM(cfg, messages, opts) {
     }
     const outR = textParts.join('') || '';
     try { if (window.__theoCountUsage) window.__theoCountUsage(cfg.model, _theoMsgChars(messages), outR.length, data.usage || null); } catch (e) {}
-    return outR;
+    return { texte: outR, tronque: _theoReponseTronquee(data, outR) };
   }
 
   // Chat completions (default)
@@ -13224,7 +13257,18 @@ async function callLLM(cfg, messages, opts) {
   const data = await readLLMJson(res, cfg.model);
   const outC = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '';
   try { if (window.__theoCountUsage) window.__theoCountUsage(cfg.model, _theoMsgChars(messages), outC.length, data.usage || null); } catch (e) {}
-  return outC;
+  return { texte: outC, tronque: _theoReponseTronquee(data, outC) };
+}
+
+async function callLLM(cfg, messages, opts) {
+  const maxTok = (opts && opts.max_tokens) || 4096;
+  let r = await _theoAppelLLM(cfg, messages, opts, maxTok);
+  const budget2 = _theoBudgetReessai(maxTok);
+  if (r.tronque && budget2 > maxTok) {
+    console.warn('[LLM] réponse vide — budget de ' + maxTok + ' jetons épuisé par le raisonnement ; nouvelle tentative à ' + budget2);
+    r = await _theoAppelLLM(cfg, messages, opts, budget2);
+  }
+  return r.texte;
 }
 
 // v151g — taille cumulée (caractères) des messages envoyés, pour l'estimation
@@ -13239,11 +13283,10 @@ function _theoMsgChars(messages) {
 }
 
 // ── Streaming call — returns via onChunk callback ──
-async function callLLMStream(cfg, messages, opts, onChunk) {
+async function _theoFluxLLM(cfg, messages, opts, maxTok, onChunk) {
   const fmt = cfg.format || 'chat-completions';
   /* v151 — le chrono à l'écran peut nommer le modèle actif. */
   try { window.__theoActiveModel = cfg && cfg.model; } catch (e) {}
-  const maxTok = (opts && opts.max_tokens) || 4096;
   const temp = (opts && opts.temperature !== undefined) ? opts.temperature : 0.7;
 
   if (fmt === 'anthropic') {
@@ -13260,10 +13303,12 @@ async function callLLMStream(cfg, messages, opts, onChunk) {
     const reader = res.body.getReader();
     let full = '';
     let usage = null;
+    let fini = '';
     await _readSSEStream(reader, (json) => {
       try {
         if (json.type === 'message_start' && json.message && json.message.usage) usage = Object.assign({}, usage || {}, { prompt_tokens: json.message.usage.input_tokens });
-        if (json.type === 'message_delta' && json.usage) usage = Object.assign({}, usage || {}, { completion_tokens: json.usage.output_tokens });
+        if (json.type === 'message_delta' && json.usage) usage = Object.assign({}, usage || {}, { completion_tokens: json.message.usage.output_tokens });
+        if (json.type === 'message_delta' && json.delta && json.delta.stop_reason) fini = json.delta.stop_reason;
       } catch (e) {}
       if (json.type === 'content_block_delta' && json.delta?.text) {
         full += json.delta.text;
@@ -13271,7 +13316,7 @@ async function callLLMStream(cfg, messages, opts, onChunk) {
       }
     });
     try { if (window.__theoCountUsage) window.__theoCountUsage(cfg.model, _theoMsgChars(messages), full.length, usage); } catch (e) {}
-    return full;
+    return { texte: full, tronque: _theoReponseTronquee({ stop_reason: fini }, full) };
   }
 
   // Chat completions streaming (OpenAI-compatible)
@@ -13286,8 +13331,15 @@ async function callLLMStream(cfg, messages, opts, onChunk) {
   const reader = res.body.getReader();
   let full = '';
   let usage = null;
+  let fini = '';
+  let raisonnement = false;
   await _readSSEStream(reader, (json) => {
     try { if (json.usage) usage = json.usage; } catch (e) {}
+    try {
+      const ch = json.choices && json.choices[0];
+      if (ch && ch.finish_reason) fini = ch.finish_reason;
+      if (ch && ch.delta && (ch.delta.reasoning_content || ch.delta.reasoning)) raisonnement = true;
+    } catch (e) {}
     const delta = json.choices?.[0]?.delta?.content;
     if (delta) {
       full += delta;
@@ -13295,8 +13347,24 @@ async function callLLMStream(cfg, messages, opts, onChunk) {
     }
   });
   try { if (window.__theoCountUsage) window.__theoCountUsage(cfg.model, _theoMsgChars(messages), full.length, usage); } catch (e) {}
-  return full;
+  return { texte: full, tronque: _theoReponseTronquee(
+    { choices: [{ finish_reason: fini, message: { reasoning_content: raisonnement ? 'x' : '' } }] }, full) };
 }
+
+async function callLLMStream(cfg, messages, opts, onChunk) {
+  const maxTok = (opts && opts.max_tokens) || 4096;
+  let r = await _theoFluxLLM(cfg, messages, opts, maxTok, onChunk);
+  const budget2 = _theoBudgetReessai(maxTok);
+  /* On ne retente QUE si rien n'a été émis : `tronque` exige un texte vide, et
+     un texte vide signifie que `onChunk` n'a jamais été appelé — le réémettre
+     ne dupliquerait donc rien à l'écran. */
+  if (r.tronque && budget2 > maxTok) {
+    console.warn('[LLM] flux vide — budget de ' + maxTok + ' jetons épuisé par le raisonnement ; nouvelle tentative à ' + budget2);
+    r = await _theoFluxLLM(cfg, messages, opts, budget2, onChunk);
+  }
+  return r.texte;
+}
+
 function initSettingsModal() {
   function syncVerifyModeSelect() {
     const sel = $("#verify-mode-select");
