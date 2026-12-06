@@ -51585,6 +51585,8 @@ window.continueTradApart = async function (msgId) {
     'theo_tm_v1',                /* mémoire de traduction unifiée */
     'theo_v171_tr',              /* cache Pères FR */
     'theo_v193_ai',              /* cache traduction IA */
+    'v444_plans_progress',       /* v731 - progression des plans de lecture */
+    'v581_parcours_v1',          /* v731 - progression des parcours patristiques */
     'theologicus_currentChatId'  /* conversation courante */
     /* v522 — la corbeille des conversations reste LOCALE (non synchronisée) :
        inutile de dupliquer sur le magasin partagé des contenus SUPPRIMÉS, et
@@ -53319,6 +53321,44 @@ window.continueTradApart = async function (msgId) {
   }
   function progSet(p) { try { localStorage.setItem(CLE_PROG, JSON.stringify(p)); } catch (e) {} }
   function joursFaits(pid) { const p = prog(); return (p[pid] && p[pid].fait) || []; }
+  /* v733 - notes d'etude par jour. La cle est deja synchronisee (v731). */
+  function notesPlan(pid) { const p = prog(); return (p[pid] && p[pid].notes) || {}; }
+  function noteJour(pid, j) { return String(notesPlan(pid)[String(j)] || ''); }
+  /* v734 - pilotage de plusieurs plans en parallele. */
+  function objectifPlan(pid) { const p = prog(); return (p[pid] && p[pid].objectif) || 5; }
+  function setObjectif(pid, n) {
+    const p = prog();
+    p[pid] = p[pid] || { fait: [] };
+    p[pid].objectif = n;
+    progSet(p);
+  }
+  function setActif(pid, oui) {
+    const p = prog();
+    p[pid] = p[pid] || { fait: [] };
+    p[pid].actif = !!oui;
+    progSet(p);
+  }
+  function estActif(pid) {
+    const p = prog();
+    const e = p[pid];
+    if (!e) return false;
+    if (typeof e.actif === 'boolean') return e.actif;
+    return (e.fait || []).length > 0;
+  }
+  function joursSemaine(pid) {
+    const p = prog();
+    const dates = (p[pid] && p[pid].dates) || {};
+    const depuis = Date.now() - 7 * 86400000;
+    return Object.keys(dates).filter(k => typeof dates[k] === 'number' && dates[k] >= depuis).length;
+  }
+  function ecrireNote(pid, j, valeur) {
+    const p = prog();
+    p[pid] = p[pid] || { fait: [] };
+    p[pid].notes = p[pid].notes || {};
+    if (valeur) p[pid].notes[String(j)] = String(valeur);
+    else delete p[pid].notes[String(j)];
+    progSet(p);
+  }
 
   /* ── chargeurs de corpus (locaux) ── */
   async function itemsCec() {
@@ -53333,6 +53373,100 @@ window.continueTradApart = async function (msgId) {
     const ancre = t.indexOf('||{})[');
     const i = ancre >= 0 ? t.indexOf('=', ancre) : t.lastIndexOf('=');
     return JSON.parse(t.slice(i + 1).replace(/;\s*$/, ''));
+  }
+  /* v732 - noms francais des 66 livres, dans l'ordre des fichiers bible/b<N>.js.
+     Correspondance VERIFIEE par le premier verset de b1 (Genese), b19 (Psaumes),
+     b27 (Daniel), b29 (Joel), b40 (Matthieu), b66 (Apocalypse). */
+  const NOMS_LIVRES = ['Genese','Exode','Levitique','Nombres','Deuteronome','Josue','Juges','Ruth',
+    '1 Samuel','2 Samuel','1 Rois','2 Rois','1 Chroniques','2 Chroniques','Esdras','Nehemie','Esther','Job',
+    'Psaumes','Proverbes','Ecclesiaste','Cantique des Cantiques','Esaie','Jeremie','Lamentations','Ezechiel',
+    'Daniel','Osee','Joel','Amos','Abdias','Jonas','Michee','Nahum','Habacuc','Sophonie','Aggee','Zacharie',
+    'Malachie','Matthieu','Marc','Luc','Jean','Actes','Romains','1 Corinthiens','2 Corinthiens','Galates',
+    'Ephesiens','Philippiens','Colossiens','1 Thessaloniciens','2 Thessaloniciens','1 Timothee','2 Timothee',
+    'Tite','Philemon','Hebreux','Jacques','1 Pierre','2 Pierre','1 Jean','2 Jean','3 Jean','Jude','Apocalypse'];
+  async function itemsBible() {
+    const out = [];
+    for (let n = 1; n <= 66; n++) {
+      try {
+        const livre = await jsObjets('bible/b' + n + '.js');
+        const nom = NOMS_LIVRES[n - 1] || ('Livre ' + n);
+        Object.keys(livre).filter(k => /^\d+$/.test(k)).map(Number).sort((a, b) => a - b).forEach(ch => {
+          const vs = livre[String(ch)] || {};
+          const texte = Object.keys(vs).map(v => vs[v]).join(' ');
+          out.push({ label: nom + ' ' + ch, t: texte || '(texte indisponible)', ar: null });
+        });
+      } catch (e) { /* livre absent : on continue */ }
+    }
+    return out;
+  }
+  function jsObjetsIndex(chemin, globe) {
+    return fetch(chemin).then(r => r.text()).then(t => {
+      const i = t.indexOf(globe);
+      const p = i >= 0 ? t.indexOf('=', i) : t.lastIndexOf('=');
+      return JSON.parse(t.slice(p + 1).replace(/;\s*$/, ''));
+    });
+  }
+  /* v732 - Denzinger : l'index donne « dz_001 », les fichiers sont « ddz_001.js ». */
+  async function jsObjetDenzinger(cle) {
+    const t = await (await fetch('denzinger/d' + cle + '.js')).text();
+    const marque = '__denzingerWorks["' + cle + '"]';
+    const i = t.lastIndexOf(marque);
+    const p = i >= 0 ? t.indexOf('=', i) : t.lastIndexOf('=');
+    return JSON.parse(t.slice(p + 1).replace(/;\s*$/, ''));
+  }
+  async function itemsDenzinger() {
+    const idx = await jsObjetsIndex('denzinger/index.js', '__denzingerIndex');
+    const cles = Object.keys(idx).filter(k => /^dz_/.test(k)).sort();
+    const out = [];
+    for (const k of cles) {
+      try {
+        /* Ancrage sur la CLE : le parseur generique prend le dernier '=' du
+           fichier, or 22 fichiers Denzinger contiennent un '=' dans une URL. */
+        const w = await jsObjetDenzinger(k);
+        const bouts = [];
+        (w.c || []).forEach(ch => (ch.s || []).forEach(se => (se.p || []).forEach(p => {
+          if (typeof p === 'string' && p.trim()) bouts.push(p.trim());
+        })));
+        out.push({ label: String(w.t || k).slice(0, 60), t: bouts.join('\n\n') || '(texte indisponible)', ar: null });
+      } catch (e) { /* entree absente : on continue */ }
+    }
+    return out;
+  }
+  /* v732 - Somme : 613 questions, 21 Mo. On ne charge QUE le jour affiche.
+     Les items sont des descripteurs ; charger() remplit .t a la demande. */
+  let _sommeIndex = null;
+  async function indexSomme() {
+    if (_sommeIndex) return _sommeIndex;
+    _sommeIndex = await jsObjetsIndex('summafr/index.js', '__summaFrIndex');
+    return _sommeIndex;
+  }
+  const PARTIES = { 1: 'Ia', 2: 'Ia-IIae', 3: 'IIa-IIae', 4: 'IIIa', 5: 'Supplement' };
+  async function itemsSomme() {
+    const idx = await indexSomme();
+    return Object.keys(idx).sort((a, b) => Number(a) - Number(b)).map(id => {
+      const e = idx[id];
+      const part = PARTIES[e.p] || ('P' + e.p);
+      return { label: part + ' q.' + e.q + ' — ' + String(e.t || '').slice(0, 70), t: null, ar: null,
+               cle: id, articles: e.a, paresseux: true };
+    });
+  }
+  async function chargerSomme(it) {
+    if (it.t != null) return it.t;
+    try {
+      const q = await jsObjets('summafr/s' + it.cle + '.js');
+      const bouts = [];
+      if (q.title) bouts.push(String(q.title).toUpperCase());
+      (q.articles || []).forEach(a => {
+        bouts.push('— Article ' + a.n + ' —');
+        if (a.title) bouts.push(String(a.title));
+        (a.paragraphs || []).forEach(p => {
+          const lab = p.label ? String(p.label) + ' ' : '';
+          if (p.text) bouts.push(lab + String(p.text));
+        });
+      });
+      it.t = bouts.join('\n\n') || '(texte indisponible)';
+    } catch (e) { it.t = '(question indisponible)'; }
+    return it.t;
   }
   async function itemsPsaumes() {
     const livres = await jsObjets('bible/b19.js');
@@ -53361,6 +53495,9 @@ window.continueTradApart = async function (msgId) {
     cec:      { titre: '📖 Catéchisme en un an',  sous: '8 paragraphes par jour',       tranche: 8,   charge: itemsCec },
     psaumes:  { titre: '🕊️ Psaumes en 30 jours',  sous: '5 psaumes par jour',           tranche: 5,   charge: itemsPsaumes },
     coran:    { titre: '☪️ Coran en 30 jours',     sous: '≈ 208 versets par jour',       tranche: 208, charge: itemsCoran },
+    bible:    { titre: '📕 Bible entière',          sous: '4 chapitres par jour',                    tranche: 4,   charge: itemsBible },
+    somme:    { titre: '📚 Somme théologique',      sous: '1 question par jour',                     tranche: 1,   charge: itemsSomme, charger: chargerSomme },
+    denzinger:{ titre: '🏛️ Denzinger',              sous: '4 entrées par jour',                      tranche: 4,   charge: itemsDenzinger },
   };
 
   function ensureModal() {
@@ -53384,23 +53521,69 @@ window.continueTradApart = async function (msgId) {
   }
   function ferme() { const m = document.getElementById(MID); if (m) m.remove(); }
 
+  function renduTableau() {
+    const body = document.getElementById('v444-body');
+    const p = prog();
+    const ids = Object.keys(PLANS).filter(estActif);
+    const semaineTotale = ids.reduce((s, pid) => s + joursSemaine(pid), 0);
+    let h = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'
+      + '<button class="v444-ret" style="background:rgba(79,195,247,.15);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:11px">← Plans</button>'
+      + '<div style="font-size:14px;color:#eaf4ff;font-weight:700">📊 Tableau de bord</div>'
+      + '<div style="flex:1"></div>'
+      + '<div style="font-size:11px;color:#f5c542">' + semaineTotale + ' lecture(s) cette semaine</div></div>';
+    if (!ids.length) {
+      h += '<div style="opacity:.6;padding:18px;font-size:12px">Aucun plan suivi. Ouvre un plan puis reviens ici : il apparaîtra automatiquement.</div>';
+    }
+    ids.forEach(pid => {
+      const def = PLANS[pid], e = p[pid] || {};
+      const fait = (e.fait || []).length;
+      const totalJ = def.totalJ || e.totalJ || 0;
+      const pct = totalJ ? Math.round(100 * fait / totalJ) : 0;
+      const sem = joursSemaine(pid), obj = objectifPlan(pid);
+      const nbNotes = Object.keys(e.notes || {}).length;
+      h += '<div style="margin:10px 0;padding:12px 14px;border:1px solid rgba(79,195,247,.3);border-radius:10px;background:rgba(12,20,36,.55)">'
+        + '<div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;color:#eaf4ff">' + def.titre + '</b>'
+        + '<div style="flex:1"></div><button class="v444-ouvrir" data-plan="' + pid + '" style="background:rgba(79,195,247,.15);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:6px;padding:4px 9px;cursor:pointer;font-size:11px">Ouvrir</button>'
+        + '<button class="v444-desuivre" data-plan="' + pid + '" title="Ne plus suivre ce plan" style="background:none;color:#8fa3b8;border:none;cursor:pointer;font-size:14px">✕</button></div>'
+        + '<div style="margin-top:7px;height:7px;background:rgba(79,195,247,.12);border-radius:5px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#4fc3f7,#81d4fa)"></div></div>'
+        + '<div style="margin-top:5px;font-size:11px;color:#8fa3b8">' + fait + '/' + (totalJ || '?') + ' jours · ' + pct + '%'
+        + (nbNotes ? ' · ' + nbNotes + ' note(s)' : '')
+        + ' · <span style="color:' + (sem >= obj ? '#9ccc65' : '#f5c542') + '">' + sem + '/' + obj + ' cette semaine</span></div>'
+        + '<div style="margin-top:7px;display:flex;align-items:center;gap:5px"><span style="font-size:10.5px;color:#8fa3b8">Objectif hebdo :</span>'
+        + [3, 5, 7].map(n => '<button class="v444-obj" data-plan="' + pid + '" data-n="' + n + '" style="background:' + (n === obj ? 'rgba(79,195,247,.35)' : 'rgba(79,195,247,.1)') + ';color:#cfe0ff;border:1px solid rgba(79,195,247,.3);border-radius:5px;padding:2px 8px;cursor:pointer;font-size:10.5px">' + n + '</button>').join('')
+        + '</div></div>';
+    });
+    body.innerHTML = h;
+    body.querySelector('.v444-ret').onclick = () => renduCartes();
+    body.querySelectorAll('.v444-ouvrir').forEach(b => b.addEventListener('click', () => ouvrePlan(b.dataset.plan)));
+    body.querySelectorAll('.v444-desuivre').forEach(b => b.addEventListener('click', () => { setActif(b.dataset.plan, false); renduTableau(); }));
+    body.querySelectorAll('.v444-obj').forEach(b => b.addEventListener('click', () => { setObjectif(b.dataset.plan, Number(b.dataset.n)); renduTableau(); }));
+  }
   function renduCartes() {
     const body = document.getElementById('v444-body');
     const p = prog();
-    let h = '<div style="color:#8fa3b8;font-size:12px;margin-bottom:10px">Choisissez un plan — la progression est enregistrée localement.</div>';
+    let h = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'
+      + '<div style="color:#8fa3b8;font-size:12px;flex:1">Choisissez un plan — la progression est enregistrée localement.</div>'
+      + '<button class="v444-dash" style="background:rgba(79,195,247,.15);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:7px;padding:5px 10px;cursor:pointer;font-size:11px">📊 Tableau de bord</button></div>';
     Object.keys(PLANS).forEach(pid => {
       const def = PLANS[pid];
       const fait = (p[pid] && p[pid].fait) || [];
-      const pct = def.totalJ ? Math.round(100 * fait.length / def.totalJ) : 0;
+      /* v731 - le total peut venir d'une session precedente : def.totalJ
+         n'existe que si le plan a ete ouvert DANS CETTE page. */
+      const totalJ = def.totalJ || ((p[pid] && p[pid].totalJ) || 0);
+      const pct = totalJ ? Math.round(100 * fait.length / totalJ) : 0;
       h += '<div class="v444-carte" data-plan="' + pid + '" style="cursor:pointer;margin:10px 0;padding:14px 16px;border:1px solid rgba(79,195,247,.3);border-radius:10px;background:rgba(12,20,36,.55)">'
         + '<div style="display:flex;align-items:center;gap:10px"><div style="font-size:14px;color:#eaf4ff;font-weight:700">' + def.titre + '</div>'
-        + '<div style="flex:1"></div><div style="font-size:11px;color:#8fa3b8">' + def.sous + (def.totalJ ? ' · ' + def.totalJ + ' jours' : '') + '</div></div>'
+        + '<div style="flex:1"></div><div style="font-size:11px;color:#8fa3b8">' + def.sous + (totalJ ? ' · ' + totalJ + ' jours' : '') + '</div></div>'
         + '<div style="margin-top:8px;height:8px;background:rgba(79,195,247,.12);border-radius:6px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#4fc3f7,#81d4fa)"></div></div>'
-        + '<div style="margin-top:4px;font-size:10.5px;color:#8fa3b8">' + fait.length + ' jour(s) lu(s)' + (def.totalJ ? ' · ' + pct + '%' : '') + '</div>'
+        + '<div style="margin-top:4px;font-size:10.5px;color:#8fa3b8">' + fait.length + ' jour(s) lu(s)' + (totalJ ? ' · ' + pct + '%' : '')
+        + (Object.keys(notesPlan(pid)).length ? ' · ' + Object.keys(notesPlan(pid)).length + ' note(s)' : '') + '</div>'
         + '</div>';
     });
     body.innerHTML = h;
     body.querySelectorAll('.v444-carte').forEach(c => c.addEventListener('click', () => ouvrePlan(c.dataset.plan)));
+    const dash = body.querySelector('.v444-dash');
+    if (dash) dash.addEventListener('click', () => renduTableau());
   }
 
   async function ouvrePlan(pid) {
@@ -53413,19 +53596,34 @@ window.continueTradApart = async function (msgId) {
     } catch (e) { body.innerHTML = '<div style="color:#ff8a80;padding:20px">Corpus indisponible : ' + esc(e.message) + '</div>'; return; }
     TOTAL_J = Math.max(1, Math.ceil(ITEMS.length / def.tranche));
     def.totalJ = TOTAL_J;
+    /* v731 - persister le total : sinon la carte retombe a 0 % au
+       prochain chargement de la page. */
+    try {
+      const _p = prog();
+      _p[pid] = _p[pid] || { fait: [] };
+      if (_p[pid].totalJ !== TOTAL_J) { _p[pid].totalJ = TOTAL_J; progSet(_p); }
+    } catch (e) {}
     const fait = joursFaits(pid);
     JOUR = 0;
     while (JOUR < TOTAL_J && fait.includes(JOUR)) JOUR++;
     if (JOUR >= TOTAL_J) JOUR = 0;
-    renduJour();
+    await renduJour();
   }
 
-  function renduJour() {
+  async function renduJour() {
     const def = PLANS[PLAN];
     const body = document.getElementById('v444-body');
     const fait = joursFaits(PLAN);
     const debut = JOUR * def.tranche;
     const tranche = ITEMS.slice(debut, debut + def.tranche);
+    /* v732 - plan paresseux : le texte du jour est charge a l'affichage. */
+    if (def.charger) {
+      const _manque = tranche.filter(it => it.t == null);
+      if (_manque.length) {
+        body.innerHTML = '<div style="opacity:.6;padding:24px;text-align:center">Chargement de la lecture du jour…</div>';
+        for (const it of _manque) { try { await def.charger(it); } catch (e) { it.t = '(lecture indisponible)'; } }
+      }
+    }
     const pct = Math.round(100 * fait.length / TOTAL_J);
     const lu = fait.includes(JOUR);
     let h = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">'
@@ -53440,7 +53638,14 @@ window.continueTradApart = async function (msgId) {
       + '<div style="flex:1"></div>'
       + '<button class="v444-lu" style="background:' + (lu ? 'rgba(102,187,106,.3)' : 'rgba(102,187,106,.15)') + ';color:#c8e6c9;border:1px solid rgba(102,187,106,.5);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:12px">' + (lu ? '✓ Jour lu' : 'Marquer ce jour lu') + '</button>'
       + '</div>'
-      + '<div style="font-size:11px;color:#8fa3b8;margin-bottom:8px">' + tranche.length + ' lecture(s) — ' + esc(tranche[0] ? tranche[0].label : '') + (tranche.length > 1 ? ' → ' + esc(tranche[tranche.length - 1].label) : '') + '</div>';
+      + '<div style="font-size:11px;color:#8fa3b8;margin-bottom:8px">' + tranche.length + ' lecture(s) — ' + esc(tranche[0] ? tranche[0].label : '') + (tranche.length > 1 ? ' → ' + esc(tranche[tranche.length - 1].label) : '') + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'
+      + '<button class="v444-panier" style="background:rgba(79,195,247,.14);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:7px;padding:5px 10px;cursor:pointer;font-size:11px">🧺 Feuille d’étude</button>'
+      + '<button class="v444-ia" style="background:rgba(229,193,90,.14);color:#f5dfa0;border:1px solid rgba(229,193,90,.4);border-radius:7px;padding:5px 10px;cursor:pointer;font-size:11px">✧ Question à Adeodat</button>'
+      + '</div>'
+      + '<div style="margin-bottom:12px"><label for="v444-note" style="display:block;font-size:11px;color:#f5c542;margin-bottom:4px">📝 Note d’étude — jour ' + (JOUR + 1) + '</label>'
+      + '<textarea id="v444-note" rows="3" placeholder="Ce que je retiens, une question, un lien avec ma vie…" style="width:100%;box-sizing:border-box;background:rgba(10,16,28,.8);color:#eaf4ff;border:1px solid rgba(79,195,247,.3);border-radius:8px;padding:8px;font:12.5px/1.5 inherit;resize:vertical">' + esc(noteJour(PLAN, JOUR)) + '</textarea>'
+      + '<div style="font-size:10px;color:#8fa3b8;margin-top:3px" id="v444-note-etat">Enregistré automatiquement</div></div>';
     tranche.forEach(it => {
       h += '<div style="margin:8px 0;padding:9px 12px;border:1px solid rgba(79,195,247,.16);border-radius:8px;background:rgba(12,20,36,.5)">'
         + '<div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#f5c542;margin-bottom:3px">' + esc(it.label) + '</div>'
@@ -53457,12 +53662,54 @@ window.continueTradApart = async function (msgId) {
       const p = prog();
       const f = (p[PLAN] && p[PLAN].fait) || [];
       const i = f.indexOf(JOUR);
-      if (i >= 0) f.splice(i, 1); else f.push(JOUR);
-      p[PLAN] = { fait: f };
+      const dates = (p[PLAN] && p[PLAN].dates) || {};
+      if (i >= 0) { f.splice(i, 1); delete dates[JOUR]; }
+      else { f.push(JOUR); dates[JOUR] = Date.now(); }
+      p[PLAN] = Object.assign({}, p[PLAN], { fait: f, dates: dates });
       progSet(p);
       if (i < 0) { let nj = JOUR + 1; while (nj < TOTAL_J && f.includes(nj)) nj++; if (nj < TOTAL_J) JOUR = nj; }
       renduJour();
     };
+    /* v733 - note : sauvegarde au changement et a la perte de focus, jamais
+       sur chaque frappe (le throttling de atcPersist a appris la lecon). */
+    const zoneNote = body.querySelector('#v444-note');
+    const etatNote = body.querySelector('#v444-note-etat');
+    if (zoneNote) {
+      const enregistrer = () => {
+        ecrireNote(PLAN, JOUR, zoneNote.value);
+        if (etatNote) etatNote.textContent = 'Enregistré à ' + new Date().toLocaleTimeString('fr-FR');
+      };
+      zoneNote.addEventListener('change', enregistrer);
+      zoneNote.addEventListener('blur', enregistrer);
+    }
+    const btnPanier = body.querySelector('.v444-panier');
+    if (btnPanier) btnPanier.addEventListener('click', () => {
+      try {
+        /* v189 n'utilise que s.text (il recalcule src depuis s.range) :
+           l'identification du plan DOIT etre dans le texte, sinon l'entre
+           s'appelle « Selection » et perd son origine. */
+        const entete = 'Plan ' + def.titre + ' — jour ' + (JOUR + 1) + '\n\n';
+        const texte = entete + tranche.map(it => (it.label || '') + '\n' + (it.t || '')).join('\n\n').slice(0, 8000 - entete.length);
+        if (window.__v189BasketAdd) {
+          window.__v189BasketAdd({ text: texte });
+          if (window.toast) window.toast('🧺 Lecture du jour ajoutée à la feuille d’étude', 'success');
+        } else if (window.toast) window.toast('Feuille d’étude indisponible', 'error');
+      } catch (e) { if (window.toast) window.toast('Ajout impossible', 'error'); }
+    });
+    const btnIa = body.querySelector('.v444-ia');
+    if (btnIa) btnIa.addEventListener('click', () => {
+      try {
+        const A = window.__v564Adeodat;
+        if (!A || typeof A.envoyer !== 'function') { if (window.toast) window.toast('Adeodat indisponible', 'error'); return; }
+        const passage = tranche.map(it => (it.label || '') + ' : ' + String(it.t || '').slice(0, 900)).join('\n\n');
+        const note = noteJour(PLAN, JOUR);
+        A.ouvrir();
+        A.envoyer('Je prépare une séance d’étude sur « ' + def.titre + ' », jour ' + (JOUR + 1)
+          + '. Voici le passage :\n' + passage
+          + (note ? '\n\nMa note : ' + note : '')
+          + '\n\nDonne-moi : le contexte, 3 points clés, une question de compréhension et une application concrète.');
+      } catch (e) { if (window.toast) window.toast('Envoi impossible', 'error'); }
+    });
   }
 
   function ouvre() { ensureModal(); PLAN = null; ITEMS = null; renduCartes(); }
@@ -53481,7 +53728,10 @@ window.continueTradApart = async function (msgId) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bouton);
   else bouton();
 
-  window.__v444Plans = { ouvre: ouvre, ouvrePlan: ouvrePlan, PLANS: PLANS, prog: prog, itemsCec: itemsCec };
+  window.__v444Plans = { ouvre: ouvre, ouvrePlan: ouvrePlan, PLANS: PLANS, prog: prog, itemsCec: itemsCec,
+                         notesPlan: notesPlan, noteJour: noteJour, ecrireNote: ecrireNote,
+                         renduTableau: renduTableau, objectifPlan: objectifPlan, setObjectif: setObjectif,
+                         setActif: setActif, estActif: estActif, joursSemaine: joursSemaine };
 })();
 </script>
 <script id="v445-fiche">
@@ -67715,6 +67965,17 @@ var qrcode = function() {
   const CLES = ["eucharistie", "trinite", "marie", "bapteme", "eglise", "croix"];
 
   let modal = null, themeVue = null, etape = 0;
+  /* v731 - progression persistee : avant, ce module n'ecrivait RIEN,
+     toute progression etait perdue a la fermeture. */
+  var CLE_V581 = 'v581_parcours_v1';
+  function prog581() { try { return JSON.parse(localStorage.getItem(CLE_V581) || '{}') || {}; } catch (e) { return {}; } }
+  function prog581Set(p) { try { localStorage.setItem(CLE_V581, JSON.stringify(p)); } catch (e) {} }
+  function etapeAtteinte(k) { const p = prog581(); return (p[k] && typeof p[k].etape === 'number') ? p[k].etape : -1; }
+  function marquer(k, n) {
+    const p = prog581();
+    const cur = (p[k] && typeof p[k].etape === 'number') ? p[k].etape : -1;
+    if (n > cur) { p[k] = { etape: n }; prog581Set(p); }
+  }
   function panneau() {
     if (modal) return modal;
     modal = document.createElement("div");
@@ -67730,16 +67991,27 @@ var qrcode = function() {
     const corps = document.getElementById("v581-corps");
     let h = '<div class="liste">';
     CLES.forEach(function (k) {
-      h += '<div class="theme" data-t="' + k + '">📖 <b>' + THEMES[k].nom + '</b> <span style="opacity:.6">· ' + THEMES[k].etapes.length + ' étapes</span></div>';
+      const _att = etapeAtteinte(k), _tot = THEMES[k].etapes.length;
+      const _fait = _att >= _tot - 1;
+      const _lib = _fait ? '✓ parcouru' : (_att >= 0 ? 'reprise à ' + (_att + 1) + '/' + _tot : 'non commencé');
+      h += '<div class="theme" data-t="' + k + '">📖 <b>' + THEMES[k].nom + '</b> <span style="opacity:.6">· ' + _tot + ' étapes</span>'
+        + ' <span style="margin-left:6px;font-size:.7rem;color:' + (_fait ? '#7bd88f' : 'var(--ui-accent,#e5c15a)') + '">' + _lib + '</span></div>';
     });
     h += '</div><div style="font-size:.62rem;color:var(--ui-dim,#8a8896);margin-top:.5rem">Citations patristiques notoires dans des traductions courantes — les œuvres sont indiquées pour aller plus loin.</div>';
     corps.innerHTML = h;
     corps.querySelectorAll(".theme").forEach(function (el) {
-      el.addEventListener("click", function () { etape = 0; renderEtapes(el.getAttribute("data-t")); });
+      el.addEventListener("click", function () {
+        const _k = el.getAttribute("data-t");
+        const _n = THEMES[_k].etapes.length;
+        const _a = etapeAtteinte(_k);
+        etape = (_a < 0 || _a >= _n - 1) ? 0 : _a;   /* jamais ouvert ou termine -> depuis le debut */
+        renderEtapes(_k);
+      });
     });
   }
   function renderEtapes(k) {
     themeVue = k;
+    try { marquer(k, etape); } catch (e) {}
     const T = THEMES[k];
     const corps = document.getElementById("v581-corps");
     const e = T.etapes[etape];
@@ -67795,7 +68067,7 @@ var qrcode = function() {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
   const ivM = setInterval(function () { menuEntry(); if (document.getElementById("v581-menu-entry")) clearInterval(ivM); }, 800);
-  window.__v581Parcours = { ouvrir: ouvrir, themes: function () { return CLES.map(function (k) { return { k: k, nom: THEMES[k].nom, n: THEMES[k].etapes.length }; }); } };
+  window.__v581Parcours = { ouvrir: ouvrir, themes: function () { return CLES.map(function (k) { return { k: k, nom: THEMES[k].nom, n: THEMES[k].etapes.length, etape: etapeAtteinte(k) }; }); }, prog: prog581 };
 })();
 
 </script>
