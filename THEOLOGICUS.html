@@ -76738,6 +76738,71 @@ body.theo-read #atc-nav-bar{display:none !important}
 
   var CLE = 'theologicus_palette_recents_v1';
   var MAX = 5;
+
+  /* v738 - repli des trois grandes sections laterales. */
+  function style738() {
+    if (document.getElementById('v738-css')) return;
+    var s = document.createElement('style');
+    s.id = 'v738-css';
+    s.textContent = '#tpai-sidebar .tpai-accordion.is-open > .v738-corps'
+      + '{max-height:min(46vh,420px);overflow-y:auto}'
+      + '#tpai-sidebar .v738-corps{max-height:0;overflow:hidden;transition:max-height .28s ease}'
+      + '#tpai-sidebar .v738-head .tpai-acc-label{font-size:.82rem}'
+      + '#tpai-sidebar .v738-label-masque{display:none!important}';
+    (document.head || document.documentElement).appendChild(s);
+  }
+  var SECTIONS738 = [
+    { noeud: 'tpai-arch', acc: 'conversations', titre: 'CONVERSATIONS', ico: '💬' },
+    { noeud: 'v8-refs',   acc: 'refs-cards',    titre: 'RÉFÉRENCES',    ico: '📚' },
+    { noeud: 'v8-corpus', acc: 'corpus',        titre: 'CORPUS',        ico: '✝️' }
+  ];
+  function accordionne738(def) {
+    var noeud = document.getElementById(def.noeud);
+    if (!noeud || noeud.getAttribute('data-v738') === '1') return false;
+    noeud.setAttribute('data-v738', '1');
+    /* On DEPLACE les noeuds (pas de clone) : leurs ecouteurs survivent. */
+    var anciens = Array.prototype.slice.call(noeud.childNodes);
+    var corps = document.createElement('div');
+    corps.className = 'tpai-acc-body v738-corps';
+    anciens.forEach(function (n) { corps.appendChild(n); });
+    var head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'tpai-acc-head v738-head';
+    head.setAttribute('data-acc', def.acc);
+    head.setAttribute('aria-expanded', 'true');
+    head.innerHTML = '<span class="tpai-acc-ico">' + def.ico + '</span>'
+      + '<span class="tpai-acc-label">' + def.titre + '</span>'
+      + '<span class="tpai-acc-caret">▾</span>';
+    noeud.insertBefore(head, noeud.firstChild);
+    noeud.appendChild(corps);
+    noeud.classList.add('tpai-accordion', 'is-open');
+    noeud.setAttribute('data-acc', def.acc);
+    head.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var ouvert = noeud.classList.toggle('is-open');
+      head.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+    });
+    return true;
+  }
+  function sections738() {
+    style738();
+    SECTIONS738.forEach(accordionne738);
+    /* Les blocs v8 recréent parfois leur label : masquage rejoué à chaque
+       passe, sinon on lit deux fois « Références » / « Corpus ». */
+    SECTIONS738.forEach(function (def) {
+      var n = document.getElementById(def.noeud);
+      if (!n) return;
+      Array.prototype.forEach.call(n.querySelectorAll('.v7-label'), function (lbl) {
+        lbl.classList.add('v738-label-masque');
+      });
+    });
+    return SECTIONS738.map(function (def) {
+      var n = document.getElementById(def.noeud);
+      var h = n ? n.querySelector('.v738-head') : null;
+      return { acc: def.acc, titre: def.titre,
+               present: !!n, head: !!h, ouvert: !!(n && n.classList.contains('is-open')) };
+    });
+  }
   var DEFAUT = ['open-palette', 'open-gsearch', 'v444-plans-btn', 'open-etude-modal', 'new-chat'];
 
   function esc(s) {
@@ -76810,14 +76875,15 @@ body.theo-read #atc-nav-bar{display:none !important}
     });
     return ids;
   }
-  function init() { rendu(); }
+  function init() { rendu(); sections738(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else setTimeout(init, 0);
   setTimeout(init, 700);
   setTimeout(init, 1800);
+  setTimeout(sections738, 3000);
   window.addEventListener('theo:palettes-recents', function () { setTimeout(rendu, 0); });
   window.addEventListener('storage', function (e) { if (e.key === CLE) rendu(); });
-  window.__v736AccesRapide = { rendu: rendu, ids: function () {
+  window.__v736AccesRapide = { rendu: rendu, sections738: sections738, ids: function () {
     var s = document.getElementById('v736-rapide-body');
     return s ? Array.prototype.map.call(s.querySelectorAll('.v736-item'), function (b) { return b.getAttribute('data-v736'); }) : [];
   } };

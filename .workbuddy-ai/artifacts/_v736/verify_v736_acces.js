@@ -57,7 +57,11 @@ function ok(nom, cond, detail) {
     const ids = Array.prototype.map.call(side.querySelectorAll(':scope > .tpai-accordion'), x => x.dataset.acc);
     return { ids, label: (document.querySelector('#v736-rapide-head .tpai-acc-label')||{}).textContent };
   });
-  ok('section juste après Chat', pos.ids[0] === 'chat' && pos.ids[1] === 'rapide', JSON.stringify(pos.ids));
+  /* v738 - les grandes sections portent désormais data-acc (conversations,
+     refs-cards, corpus) et peuvent précéder Chat dans le DOM. L'invariant
+     utile reste : ACCÈS RAPIDE est immédiatement après Chat. */
+  const iChat = pos.ids.indexOf('chat'), iRapide = pos.ids.indexOf('rapide');
+  ok('section juste après Chat', iChat >= 0 && iRapide === iChat + 1, JSON.stringify(pos.ids));
   ok('libellé correct', /ACCÈS RAPIDE/.test(pos.label || ''), 'libellé=' + pos.label);
 
   /* ── 2. 5 tuiles max, depuis les récents ── */
