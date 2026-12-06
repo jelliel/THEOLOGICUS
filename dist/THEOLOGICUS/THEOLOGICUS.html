@@ -61506,6 +61506,45 @@ window.continueTradApart = async function (msgId) {
   if (window.__v535Palette) return;
 
   var ENTREES = [], RES = [], SEL = 0, PRET = false;
+  var CLE_RECENTS = 'theologicus_palette_recents_v1';
+
+  /* v735 - 4 intentions. Toute entree non classee tombe dans Systeme :
+     une commande jamais vue ne doit jamais disparaitre de la palette. */
+  var GROUPES = [
+    { nom: 'Étudier', ids: ['open-sources','open-dossier','open-notes','open-etude-modal',
+      'v443-biblio-btn','v444-plans-btn','v445-fiche-btn','v461-entree',
+      'v577-menu-entry','v578-menu-entry','v579-menu-entry','v580-menu-entry',
+      'v581-menu-entry','v160-fig-btn','open-lectio-modal'] },
+    { nom: 'Chercher', ids: ['open-gsearch','open-rapid','open-semsearch-modal',
+      'open-concordance','open-themes','open-ta-sujets','v448-sem-btn',
+      'v447-par-btn','v181-cite-btn'] },
+    { nom: 'Créer', ids: ['open-presets','open-agent-modal','v155-atelier-btn',
+      'v159-media-btn','open-pdfcraft','open-duel-modal','open-trad-modal',
+      'open-conseil','open-homelie-modal','open-studio-modal','open-aivideo-modal',
+      'open-hermes-modal','v31-hermes-top','export-word-btn','export-chat-btn',
+      'voice-btn','tts-btn','tts-all-btn','file-upload-btn','folder-upload-btn',
+      'auto-continue-btn','chat-lt-btn','send-btn'] },
+    { nom: 'Système', ids: ['open-palette','open-diag','open-api-modal','open-data-modal',
+      'open-settings-modal','new-chat','clear-chat','clear-annotations',
+      'compress-context-btn','open-corbeille','open-archives-desktop',
+      'v35-archives-top','open-stats-modal','v37-translit-toggle',
+      'v105-deplacer-toggle','v158-aa-btn','open-gauge-modal'] }
+  ];
+  var ID_GROUPE = {};
+  GROUPES.forEach(function (g) { g.ids.forEach(function (id) { ID_GROUPE[id] = g.nom; }); });
+  function lireRecents() {
+    try {
+      var a = JSON.parse(localStorage.getItem(CLE_RECENTS) || '[]');
+      return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : [];
+    } catch (e) { return []; }
+  }
+  function ecrireRecents(ids) {
+    try { localStorage.setItem(CLE_RECENTS, JSON.stringify(ids.slice(0, 6))); } catch (e) {}
+  }
+  function parId(id) {
+    for (var i = 0; i < ENTREES.length; i++) if (ENTREES[i].id === id) return ENTREES[i];
+    return null;
+  }
 
   function norm(s) {
     try { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
@@ -61568,7 +61607,9 @@ window.continueTradApart = async function (msgId) {
       + '#v535-panel .b{width:min(680px,94vw);max-height:70vh;margin-top:12vh;display:flex;flex-direction:column;background:var(--ui-panel,#0d1626);border:1px solid color-mix(in srgb, var(--ui-accent,#e5c15a) 40%, transparent);border-radius:var(--ui-radius,10px);box-shadow:var(--ui-shadow,0 18px 60px rgba(0,0,0,.6));overflow:hidden}'
       + '#v535-panel input{background:var(--ui-bg,#0a0a12);color:var(--ui-ink,#e8e6e0);border:0;border-bottom:1px solid var(--ui-border,#2a2a3a);padding:.75rem .9rem;font-size:.86rem;outline:none}'
       + '#v535-panel .l{overflow:auto;padding:.35rem}'
-      + '#v535-panel .it{padding:.45rem .6rem;border-radius:var(--ui-radius-sm,6px);cursor:pointer;border-left:3px solid transparent}'
+      + '#v535-panel .grp{padding:.5rem .7rem .25rem;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ui-accent,#e5c15a);opacity:.85}'
+      + '#v535-panel .it{padding:.45rem .6rem;border-radius:var(--ui-radius-sm,6px);cursor:pointer;border-left:3px solid transparent;transition:background-color .12s ease,border-color .12s ease}'
+      + '@media(prefers-reduced-motion:reduce){#v535-panel .it{transition:none}}'
       + '#v535-panel .it.sel{background:color-mix(in srgb, var(--ui-accent,#e5c15a) 14%, transparent);border-left-color:var(--ui-accent,#e5c15a)}'
       + '#v535-panel .lb{font-size:.82rem;color:var(--ui-ink,#e8e6e0);font-weight:600}'
       + '#v535-panel .tt{font-size:.68rem;color:var(--ui-dim,#8a8896);margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
@@ -61598,15 +61639,54 @@ window.continueTradApart = async function (msgId) {
   }
   function lancer(q) {
     var l = document.getElementById('v535-l'); if (!l) return;
-    RES = cherche(q); SEL = 0;
-    if (!RES.length) { l.innerHTML = '<div class="empty">Aucune action pour « ' + esc(q) + ' ».</div>'; return; }
-    l.innerHTML = RES.map(function (e, i) {
+    if (!PRET) recharge();
+    RES = []; SEL = 0;
+    var t = norm(q).trim();
+    var h = '';
+    function ligne(e) {
+      var i = RES.length;
+      RES.push(e);
       return '<div class="it' + (i === 0 ? ' sel' : '') + '" data-i="' + i + '"><div class="lb">' + esc(e.label) + '</div>'
         + (e.titre ? '<div class="tt">' + esc(e.titre) + '</div>' : '') + '</div>';
-    }).join('');
+    }
+    function titre(nom) { return '<div class="grp">' + esc(nom) + '</div>'; }
+
+    if (!t) {
+      var vus = {};
+      var rec = [];
+      lireRecents().forEach(function (id) {
+        var e = parId(id);
+        if (e && !vus[id]) { vus[id] = 1; rec.push(e); }
+      });
+      if (rec.length) {
+        h += titre('Récents');
+        rec.forEach(function (e) { h += ligne(e); });
+      }
+      GROUPES.forEach(function (g) {
+        var items = ENTREES.filter(function (e) {
+          return (ID_GROUPE[e.id] || 'Système') === g.nom && !vus[e.id];
+        });
+        if (!items.length) return;
+        h += titre(g.nom + ' · ' + items.length);
+        items.forEach(function (e) { vus[e.id] = 1; h += ligne(e); });
+      });
+      l.innerHTML = h || '<div class="empty">Aucune action indexée.</div>';
+      return;
+    }
+
+    var trouves = cherche(q);
+    if (!trouves.length) { l.innerHTML = '<div class="empty">Aucune action pour « ' + esc(q) + ' ».</div>'; return; }
+    h = titre('Résultats · ' + trouves.length);
+    trouves.forEach(function (e) { h += ligne(e); });
+    l.innerHTML = h;
   }
   function execute(e) {
     if (!e || !e.el) return;
+    try {
+      var ids = lireRecents().filter(function (id) { return id !== e.id; });
+      ids.unshift(e.id);
+      ecrireRecents(ids);
+    } catch (er) {}
     fermer();
     setTimeout(function () { try { e.el.click(); } catch (er) {} }, 60);
   }
@@ -61657,7 +61737,9 @@ window.continueTradApart = async function (msgId) {
   window.__v535Palette = { ouvrir: ouvrir, fermer: fermer, recharge: recharge, cherche: cherche,
     lancer: lancer, execute: execute, bouge: bouge,
     entrees: function () { return ENTREES; }, resultats: function () { return RES; },
-    selection: function () { return SEL; } };
+    selection: function () { return SEL; },
+    groupes: function () { return GROUPES.map(function (g) { return { nom: g.nom, ids: g.ids.slice() }; }); },
+    recents: lireRecents, nettoieRecents: function () { ecrireRecents([]); } };
 })();
 </script>
 
