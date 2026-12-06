@@ -61540,6 +61540,8 @@ window.continueTradApart = async function (msgId) {
   }
   function ecrireRecents(ids) {
     try { localStorage.setItem(CLE_RECENTS, JSON.stringify(ids.slice(0, 6))); } catch (e) {}
+    /* v736 - la sidebar doit se rafraichir des que les recents changent. */
+    try { window.dispatchEvent(new Event('theo:palettes-recents')); } catch (e) {}
   }
   function parId(id) {
     for (var i = 0; i < ENTREES.length; i++) if (ENTREES[i].id === id) return ENTREES[i];
@@ -76723,6 +76725,104 @@ body.theo-read #atc-nav-bar{display:none !important}
 
 
 
+
+<script id="v736-acces-rapide">
+/* v736 — ACCÈS RAPIDE DANS LA BARRE LATÉRALE.
+   Les 5 commandes les plus récentes de la palette v735 sont répétées dans la
+   sidebar, dans une section repliable. Aucun bouton n'est ajouté au header :
+   les tuiles appellent les boutons existants par .click(), comme v535. */
+(function () {
+  'use strict';
+  if (window.__v736AccesRapide) return;
+  window.__v736AccesRapide = true;
+
+  var CLE = 'theologicus_palette_recents_v1';
+  var MAX = 5;
+  var DEFAUT = ['open-palette', 'open-gsearch', 'v444-plans-btn', 'open-etude-modal', 'new-chat'];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function lire() {
+    try {
+      var a = JSON.parse(localStorage.getItem(CLE) || '[]');
+      return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : [];
+    } catch (e) { return []; }
+  }
+  function libelle(id) {
+    var b = document.getElementById(id);
+    var s = b ? String(b.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    if (s.length >= 3) return s;
+    if (b && b.title) return String(b.title).split('—')[0].trim();
+    if (window.__v535Palette) {
+      var ent = window.__v535Palette.entrees().filter(function (e) { return e.id === id; })[0];
+      if (ent) return ent.label;
+    }
+    return id;
+  }
+  function assure() {
+    var side = document.getElementById('tpai-sidebar');
+    if (!side) return null;
+    var sec = document.getElementById('v736-rapide');
+    if (sec) return sec;
+    sec = document.createElement('div');
+    sec.id = 'v736-rapide';
+    sec.className = 'tpai-accordion is-open';
+    sec.setAttribute('data-acc', 'rapide');
+    sec.innerHTML = '<button class="tpai-acc-head" id="v736-rapide-head" aria-expanded="true">'
+      + '<span class="tpai-acc-ico">⚡</span><span class="tpai-acc-label">ACCÈS RAPIDE</span>'
+      + '<span class="tpai-acc-caret">▾</span></button>'
+      + '<div class="tpai-acc-body" id="v736-rapide-body"></div>';
+    var chat = side.querySelector('.tpai-accordion[data-acc="chat"]');
+    if (chat && chat.nextSibling) side.insertBefore(sec, chat.nextSibling);
+    else side.appendChild(sec);
+    sec.querySelector('#v736-rapide-head').addEventListener('click', function () {
+      var ouvert = sec.classList.toggle('is-open');
+      this.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+    });
+    return sec;
+  }
+  function rendu() {
+    var sec = assure();
+    if (!sec) return [];
+    var ids = lire().filter(function (id) { return !!document.getElementById(id); });
+    DEFAUT.forEach(function (id) {
+      if (ids.length < MAX && ids.indexOf(id) < 0 && document.getElementById(id)) ids.push(id);
+    });
+    ids = ids.slice(0, MAX);
+    var corps = sec.querySelector('#v736-rapide-body');
+    corps.innerHTML = ids.map(function (id) {
+      return '<button class="tpai-sublink v736-item" data-v736="' + esc(id) + '" title="' + esc(libelle(id)) + '">'
+        + '<span class="tpai-acc-ico">↗</span>' + esc(libelle(id)) + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(corps.querySelectorAll('.v736-item'), function (b) {
+      b.addEventListener('click', function () {
+        var cible = document.getElementById(b.getAttribute('data-v736'));
+        if (cible) { try { cible.click(); } catch (e) {} }
+        try {
+          if (window.innerWidth < 1024) {
+            var shell = document.querySelector('.tpai-shell');
+            if (shell) shell.classList.remove('sidebar-open');
+          }
+        } catch (e) {}
+      });
+    });
+    return ids;
+  }
+  function init() { rendu(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else setTimeout(init, 0);
+  setTimeout(init, 700);
+  setTimeout(init, 1800);
+  window.addEventListener('theo:palettes-recents', function () { setTimeout(rendu, 0); });
+  window.addEventListener('storage', function (e) { if (e.key === CLE) rendu(); });
+  window.__v736AccesRapide = { rendu: rendu, ids: function () {
+    var s = document.getElementById('v736-rapide-body');
+    return s ? Array.prototype.map.call(s.querySelectorAll('.v736-item'), function (b) { return b.getAttribute('data-v736'); }) : [];
+  } };
+})();
+</script>
 
 </body>
 </html>
