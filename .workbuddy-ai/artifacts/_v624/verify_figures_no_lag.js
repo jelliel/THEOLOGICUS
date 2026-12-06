@@ -117,21 +117,23 @@ function ok(nom, cond, detail) {
     const of = window.flushChatNow; window.flushChatNow = function () { window.__c.flush++; try { return of && of.apply(this, arguments); } catch (e) {} };
   });
 
-  // Ouvre la barre d'outils de la figure (mousedown sur le cadre).
-  await page.evaluate(() => {
-    const fb = document.querySelector(".atc-figbox[data-fig-id='fg-1']");
-    if (fb) fb.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-  });
-  /* Une figure peut etre retirée par un rendu tardif sous charge (CI 5 shards).
-     Le banc v711 deja plus bas reouvre la barre ; on applique la meme tolerance
-     ICI, avant la mesure. L'assertion reste strictement identique. */
-  if (!(await page.$('.ft-color'))) {
+  /* Ouvre la barre d'outils avec un VRAI clic Playwright, en boule bornee.
+     Sous charge (5 shards CI), la figure peut etre remplacee par un rendu
+     tardif : un dispatchEvent sur un noeud disparu est sans effet et le
+     waitForSelector expire. On attend la stabilite de la figure puis on
+     reessaie. Les assertions de comptage restent STRICTEMENT identiques. */
+  let ouvert = false;
+  for (let tentative = 0; tentative < 8 && !ouvert; tentative++) {
+    /* dispatchEvent du SEUL mousedown : un vrai click envoie aussi mouseup,
+       ce qui declenche le deplacement/menage v647 et peut refermer la barre. */
     await page.evaluate(() => {
       const fb = document.querySelector(".atc-figbox[data-fig-id='fg-1']");
       if (fb) fb.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     });
+    try { await page.waitForSelector('.ft-color', { timeout: 1000 }); ouvert = true; }
+    catch (e) { await page.waitForTimeout(300); }
   }
-  await page.waitForSelector(".ft-color", { timeout: 8000 });
+  if (!ouvert) throw new Error('barre d’outils de figure introuvable apres 8 tentatives');
   // Laisse l'observer se calmer (mutation de showFigTools) puis remet les
   // compteurs à zéro : seule la rafale compte désormais.
   await page.waitForTimeout(250);
