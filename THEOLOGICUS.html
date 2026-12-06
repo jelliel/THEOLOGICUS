@@ -53324,6 +53324,33 @@ window.continueTradApart = async function (msgId) {
   /* v733 - notes d'etude par jour. La cle est deja synchronisee (v731). */
   function notesPlan(pid) { const p = prog(); return (p[pid] && p[pid].notes) || {}; }
   function noteJour(pid, j) { return String(notesPlan(pid)[String(j)] || ''); }
+  /* v734 - pilotage de plusieurs plans en parallele. */
+  function objectifPlan(pid) { const p = prog(); return (p[pid] && p[pid].objectif) || 5; }
+  function setObjectif(pid, n) {
+    const p = prog();
+    p[pid] = p[pid] || { fait: [] };
+    p[pid].objectif = n;
+    progSet(p);
+  }
+  function setActif(pid, oui) {
+    const p = prog();
+    p[pid] = p[pid] || { fait: [] };
+    p[pid].actif = !!oui;
+    progSet(p);
+  }
+  function estActif(pid) {
+    const p = prog();
+    const e = p[pid];
+    if (!e) return false;
+    if (typeof e.actif === 'boolean') return e.actif;
+    return (e.fait || []).length > 0;
+  }
+  function joursSemaine(pid) {
+    const p = prog();
+    const dates = (p[pid] && p[pid].dates) || {};
+    const depuis = Date.now() - 7 * 86400000;
+    return Object.keys(dates).filter(k => typeof dates[k] === 'number' && dates[k] >= depuis).length;
+  }
   function ecrireNote(pid, j, valeur) {
     const p = prog();
     p[pid] = p[pid] || { fait: [] };
@@ -53494,10 +53521,50 @@ window.continueTradApart = async function (msgId) {
   }
   function ferme() { const m = document.getElementById(MID); if (m) m.remove(); }
 
+  function renduTableau() {
+    const body = document.getElementById('v444-body');
+    const p = prog();
+    const ids = Object.keys(PLANS).filter(estActif);
+    const semaineTotale = ids.reduce((s, pid) => s + joursSemaine(pid), 0);
+    let h = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'
+      + '<button class="v444-ret" style="background:rgba(79,195,247,.15);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:11px">← Plans</button>'
+      + '<div style="font-size:14px;color:#eaf4ff;font-weight:700">📊 Tableau de bord</div>'
+      + '<div style="flex:1"></div>'
+      + '<div style="font-size:11px;color:#f5c542">' + semaineTotale + ' lecture(s) cette semaine</div></div>';
+    if (!ids.length) {
+      h += '<div style="opacity:.6;padding:18px;font-size:12px">Aucun plan suivi. Ouvre un plan puis reviens ici : il apparaîtra automatiquement.</div>';
+    }
+    ids.forEach(pid => {
+      const def = PLANS[pid], e = p[pid] || {};
+      const fait = (e.fait || []).length;
+      const totalJ = def.totalJ || e.totalJ || 0;
+      const pct = totalJ ? Math.round(100 * fait / totalJ) : 0;
+      const sem = joursSemaine(pid), obj = objectifPlan(pid);
+      const nbNotes = Object.keys(e.notes || {}).length;
+      h += '<div style="margin:10px 0;padding:12px 14px;border:1px solid rgba(79,195,247,.3);border-radius:10px;background:rgba(12,20,36,.55)">'
+        + '<div style="display:flex;align-items:center;gap:8px"><b style="font-size:13px;color:#eaf4ff">' + def.titre + '</b>'
+        + '<div style="flex:1"></div><button class="v444-ouvrir" data-plan="' + pid + '" style="background:rgba(79,195,247,.15);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:6px;padding:4px 9px;cursor:pointer;font-size:11px">Ouvrir</button>'
+        + '<button class="v444-desuivre" data-plan="' + pid + '" title="Ne plus suivre ce plan" style="background:none;color:#8fa3b8;border:none;cursor:pointer;font-size:14px">✕</button></div>'
+        + '<div style="margin-top:7px;height:7px;background:rgba(79,195,247,.12);border-radius:5px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#4fc3f7,#81d4fa)"></div></div>'
+        + '<div style="margin-top:5px;font-size:11px;color:#8fa3b8">' + fait + '/' + (totalJ || '?') + ' jours · ' + pct + '%'
+        + (nbNotes ? ' · ' + nbNotes + ' note(s)' : '')
+        + ' · <span style="color:' + (sem >= obj ? '#9ccc65' : '#f5c542') + '">' + sem + '/' + obj + ' cette semaine</span></div>'
+        + '<div style="margin-top:7px;display:flex;align-items:center;gap:5px"><span style="font-size:10.5px;color:#8fa3b8">Objectif hebdo :</span>'
+        + [3, 5, 7].map(n => '<button class="v444-obj" data-plan="' + pid + '" data-n="' + n + '" style="background:' + (n === obj ? 'rgba(79,195,247,.35)' : 'rgba(79,195,247,.1)') + ';color:#cfe0ff;border:1px solid rgba(79,195,247,.3);border-radius:5px;padding:2px 8px;cursor:pointer;font-size:10.5px">' + n + '</button>').join('')
+        + '</div></div>';
+    });
+    body.innerHTML = h;
+    body.querySelector('.v444-ret').onclick = () => renduCartes();
+    body.querySelectorAll('.v444-ouvrir').forEach(b => b.addEventListener('click', () => ouvrePlan(b.dataset.plan)));
+    body.querySelectorAll('.v444-desuivre').forEach(b => b.addEventListener('click', () => { setActif(b.dataset.plan, false); renduTableau(); }));
+    body.querySelectorAll('.v444-obj').forEach(b => b.addEventListener('click', () => { setObjectif(b.dataset.plan, Number(b.dataset.n)); renduTableau(); }));
+  }
   function renduCartes() {
     const body = document.getElementById('v444-body');
     const p = prog();
-    let h = '<div style="color:#8fa3b8;font-size:12px;margin-bottom:10px">Choisissez un plan — la progression est enregistrée localement.</div>';
+    let h = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'
+      + '<div style="color:#8fa3b8;font-size:12px;flex:1">Choisissez un plan — la progression est enregistrée localement.</div>'
+      + '<button class="v444-dash" style="background:rgba(79,195,247,.15);color:#cfe0ff;border:1px solid rgba(79,195,247,.35);border-radius:7px;padding:5px 10px;cursor:pointer;font-size:11px">📊 Tableau de bord</button></div>';
     Object.keys(PLANS).forEach(pid => {
       const def = PLANS[pid];
       const fait = (p[pid] && p[pid].fait) || [];
@@ -53515,6 +53582,8 @@ window.continueTradApart = async function (msgId) {
     });
     body.innerHTML = h;
     body.querySelectorAll('.v444-carte').forEach(c => c.addEventListener('click', () => ouvrePlan(c.dataset.plan)));
+    const dash = body.querySelector('.v444-dash');
+    if (dash) dash.addEventListener('click', () => renduTableau());
   }
 
   async function ouvrePlan(pid) {
@@ -53593,8 +53662,10 @@ window.continueTradApart = async function (msgId) {
       const p = prog();
       const f = (p[PLAN] && p[PLAN].fait) || [];
       const i = f.indexOf(JOUR);
-      if (i >= 0) f.splice(i, 1); else f.push(JOUR);
-      p[PLAN] = { fait: f };
+      const dates = (p[PLAN] && p[PLAN].dates) || {};
+      if (i >= 0) { f.splice(i, 1); delete dates[JOUR]; }
+      else { f.push(JOUR); dates[JOUR] = Date.now(); }
+      p[PLAN] = Object.assign({}, p[PLAN], { fait: f, dates: dates });
       progSet(p);
       if (i < 0) { let nj = JOUR + 1; while (nj < TOTAL_J && f.includes(nj)) nj++; if (nj < TOTAL_J) JOUR = nj; }
       renduJour();
@@ -53658,7 +53729,9 @@ window.continueTradApart = async function (msgId) {
   else bouton();
 
   window.__v444Plans = { ouvre: ouvre, ouvrePlan: ouvrePlan, PLANS: PLANS, prog: prog, itemsCec: itemsCec,
-                         notesPlan: notesPlan, noteJour: noteJour, ecrireNote: ecrireNote };
+                         notesPlan: notesPlan, noteJour: noteJour, ecrireNote: ecrireNote,
+                         renduTableau: renduTableau, objectifPlan: objectifPlan, setObjectif: setObjectif,
+                         setActif: setActif, estActif: estActif, joursSemaine: joursSemaine };
 })();
 </script>
 <script id="v445-fiche">
