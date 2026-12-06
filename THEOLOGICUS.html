@@ -53336,6 +53336,100 @@ window.continueTradApart = async function (msgId) {
     const i = ancre >= 0 ? t.indexOf('=', ancre) : t.lastIndexOf('=');
     return JSON.parse(t.slice(i + 1).replace(/;\s*$/, ''));
   }
+  /* v732 - noms francais des 66 livres, dans l'ordre des fichiers bible/b<N>.js.
+     Correspondance VERIFIEE par le premier verset de b1 (Genese), b19 (Psaumes),
+     b27 (Daniel), b29 (Joel), b40 (Matthieu), b66 (Apocalypse). */
+  const NOMS_LIVRES = ['Genese','Exode','Levitique','Nombres','Deuteronome','Josue','Juges','Ruth',
+    '1 Samuel','2 Samuel','1 Rois','2 Rois','1 Chroniques','2 Chroniques','Esdras','Nehemie','Esther','Job',
+    'Psaumes','Proverbes','Ecclesiaste','Cantique des Cantiques','Esaie','Jeremie','Lamentations','Ezechiel',
+    'Daniel','Osee','Joel','Amos','Abdias','Jonas','Michee','Nahum','Habacuc','Sophonie','Aggee','Zacharie',
+    'Malachie','Matthieu','Marc','Luc','Jean','Actes','Romains','1 Corinthiens','2 Corinthiens','Galates',
+    'Ephesiens','Philippiens','Colossiens','1 Thessaloniciens','2 Thessaloniciens','1 Timothee','2 Timothee',
+    'Tite','Philemon','Hebreux','Jacques','1 Pierre','2 Pierre','1 Jean','2 Jean','3 Jean','Jude','Apocalypse'];
+  async function itemsBible() {
+    const out = [];
+    for (let n = 1; n <= 66; n++) {
+      try {
+        const livre = await jsObjets('bible/b' + n + '.js');
+        const nom = NOMS_LIVRES[n - 1] || ('Livre ' + n);
+        Object.keys(livre).filter(k => /^\d+$/.test(k)).map(Number).sort((a, b) => a - b).forEach(ch => {
+          const vs = livre[String(ch)] || {};
+          const texte = Object.keys(vs).map(v => vs[v]).join(' ');
+          out.push({ label: nom + ' ' + ch, t: texte || '(texte indisponible)', ar: null });
+        });
+      } catch (e) { /* livre absent : on continue */ }
+    }
+    return out;
+  }
+  function jsObjetsIndex(chemin, globe) {
+    return fetch(chemin).then(r => r.text()).then(t => {
+      const i = t.indexOf(globe);
+      const p = i >= 0 ? t.indexOf('=', i) : t.lastIndexOf('=');
+      return JSON.parse(t.slice(p + 1).replace(/;\s*$/, ''));
+    });
+  }
+  /* v732 - Denzinger : l'index donne « dz_001 », les fichiers sont « ddz_001.js ». */
+  async function jsObjetDenzinger(cle) {
+    const t = await (await fetch('denzinger/d' + cle + '.js')).text();
+    const marque = '__denzingerWorks["' + cle + '"]';
+    const i = t.lastIndexOf(marque);
+    const p = i >= 0 ? t.indexOf('=', i) : t.lastIndexOf('=');
+    return JSON.parse(t.slice(p + 1).replace(/;\s*$/, ''));
+  }
+  async function itemsDenzinger() {
+    const idx = await jsObjetsIndex('denzinger/index.js', '__denzingerIndex');
+    const cles = Object.keys(idx).filter(k => /^dz_/.test(k)).sort();
+    const out = [];
+    for (const k of cles) {
+      try {
+        /* Ancrage sur la CLE : le parseur generique prend le dernier '=' du
+           fichier, or 22 fichiers Denzinger contiennent un '=' dans une URL. */
+        const w = await jsObjetDenzinger(k);
+        const bouts = [];
+        (w.c || []).forEach(ch => (ch.s || []).forEach(se => (se.p || []).forEach(p => {
+          if (typeof p === 'string' && p.trim()) bouts.push(p.trim());
+        })));
+        out.push({ label: String(w.t || k).slice(0, 60), t: bouts.join('\n\n') || '(texte indisponible)', ar: null });
+      } catch (e) { /* entree absente : on continue */ }
+    }
+    return out;
+  }
+  /* v732 - Somme : 613 questions, 21 Mo. On ne charge QUE le jour affiche.
+     Les items sont des descripteurs ; charger() remplit .t a la demande. */
+  let _sommeIndex = null;
+  async function indexSomme() {
+    if (_sommeIndex) return _sommeIndex;
+    _sommeIndex = await jsObjetsIndex('summafr/index.js', '__summaFrIndex');
+    return _sommeIndex;
+  }
+  const PARTIES = { 1: 'Ia', 2: 'Ia-IIae', 3: 'IIa-IIae', 4: 'IIIa', 5: 'Supplement' };
+  async function itemsSomme() {
+    const idx = await indexSomme();
+    return Object.keys(idx).sort((a, b) => Number(a) - Number(b)).map(id => {
+      const e = idx[id];
+      const part = PARTIES[e.p] || ('P' + e.p);
+      return { label: part + ' q.' + e.q + ' — ' + String(e.t || '').slice(0, 70), t: null, ar: null,
+               cle: id, articles: e.a, paresseux: true };
+    });
+  }
+  async function chargerSomme(it) {
+    if (it.t != null) return it.t;
+    try {
+      const q = await jsObjets('summafr/s' + it.cle + '.js');
+      const bouts = [];
+      if (q.title) bouts.push(String(q.title).toUpperCase());
+      (q.articles || []).forEach(a => {
+        bouts.push('— Article ' + a.n + ' —');
+        if (a.title) bouts.push(String(a.title));
+        (a.paragraphs || []).forEach(p => {
+          const lab = p.label ? String(p.label) + ' ' : '';
+          if (p.text) bouts.push(lab + String(p.text));
+        });
+      });
+      it.t = bouts.join('\n\n') || '(texte indisponible)';
+    } catch (e) { it.t = '(question indisponible)'; }
+    return it.t;
+  }
   async function itemsPsaumes() {
     const livres = await jsObjets('bible/b19.js');
     const ps = livres[19] || {};
@@ -53363,6 +53457,9 @@ window.continueTradApart = async function (msgId) {
     cec:      { titre: '📖 Catéchisme en un an',  sous: '8 paragraphes par jour',       tranche: 8,   charge: itemsCec },
     psaumes:  { titre: '🕊️ Psaumes en 30 jours',  sous: '5 psaumes par jour',           tranche: 5,   charge: itemsPsaumes },
     coran:    { titre: '☪️ Coran en 30 jours',     sous: '≈ 208 versets par jour',       tranche: 208, charge: itemsCoran },
+    bible:    { titre: '📕 Bible entière',          sous: '4 chapitres par jour',                    tranche: 4,   charge: itemsBible },
+    somme:    { titre: '📚 Somme théologique',      sous: '1 question par jour',                     tranche: 1,   charge: itemsSomme, charger: chargerSomme },
+    denzinger:{ titre: '🏛️ Denzinger',              sous: '4 entrées par jour',                      tranche: 4,   charge: itemsDenzinger },
   };
 
   function ensureModal() {
@@ -53429,15 +53526,23 @@ window.continueTradApart = async function (msgId) {
     JOUR = 0;
     while (JOUR < TOTAL_J && fait.includes(JOUR)) JOUR++;
     if (JOUR >= TOTAL_J) JOUR = 0;
-    renduJour();
+    await renduJour();
   }
 
-  function renduJour() {
+  async function renduJour() {
     const def = PLANS[PLAN];
     const body = document.getElementById('v444-body');
     const fait = joursFaits(PLAN);
     const debut = JOUR * def.tranche;
     const tranche = ITEMS.slice(debut, debut + def.tranche);
+    /* v732 - plan paresseux : le texte du jour est charge a l'affichage. */
+    if (def.charger) {
+      const _manque = tranche.filter(it => it.t == null);
+      if (_manque.length) {
+        body.innerHTML = '<div style="opacity:.6;padding:24px;text-align:center">Chargement de la lecture du jour…</div>';
+        for (const it of _manque) { try { await def.charger(it); } catch (e) { it.t = '(lecture indisponible)'; } }
+      }
+    }
     const pct = Math.round(100 * fait.length / TOTAL_J);
     const lu = fait.includes(JOUR);
     let h = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">'
