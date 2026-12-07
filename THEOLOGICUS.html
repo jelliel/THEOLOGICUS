@@ -77011,7 +77011,10 @@ body.theo-read #atc-nav-bar{display:none !important}
       + '{order:-2;padding:0 7px!important}';
   });
   regles += '#v6-topbar .header-controls > #open-presets{margin-right:8px}'
-    + '#v6-topbar .header-controls > #v598-plus{order:9999}';
+    /* Pas d'ordre sur #v598-plus : sticky + order a fait passer les
+       reflows au scroll de 244 a 452 (banc v649). Il est deja le dernier
+       enfant du DOM, l'ordre par defaut le garde en fin de bande. */
+    ;
   s.textContent = regles;
   (document.head || document.documentElement).appendChild(s);
   api.style = s;

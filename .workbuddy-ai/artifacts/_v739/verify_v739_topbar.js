@@ -40,6 +40,7 @@ const ETAT = () => {
   return {
     stripLeft: Math.round(rc.left), stripRight: Math.round(rc.right),
     plusLeft: pr ? Math.round(pr.left) : null,
+    plusOrder: plus ? getComputedStyle(plus).order : null,
     client: b.clientWidth, scroll: b.scrollWidth,
     ordreDom: kids.map(e => e.id || e.tagName).join(','),
     vis: vis,
@@ -89,6 +90,8 @@ const ETAT = () => {
      essVis.map(v => v.id + ':' + v.x + '..' + v.right).join(' '));
   ok('essentielles non recouvertes par ≫', essVis.every(v => !v.sousPlus),
      'plusLeft=' + a.plusLeft + ' ' + essVis.map(v => v.id + ':' + v.right).join(' '));
+  ok('≫ reste sans ordre flex (garde-fou reflow v649)', a.plusOrder === '0',
+     'order=' + a.plusOrder);
 
   /* ── menu ≫ : tous les contrôles restent accessibles ── */
   const menu = await page.evaluate(() => {
