@@ -10221,7 +10221,7 @@ const MODELS = [
   { id:"magistral-small-2509",        name:"⚡ MagiSwift — Raisonnement Rapide",  badge:"⚡ Rapid-Reason", desc:"Raisonnement rapide et précis, contexte 1B",               tokens:75000,  ctx:"1B",   temp:0.48 },
   { id:"mistral-medium-2505",         name:"🔥 Mistral Equinox — Contexte Long",  badge:"🔥 Long ctx",  desc:"Contexte 375k tokens, analyses de longs documents",           tokens:375000, ctx:"-",    temp:0.48 },
   { id:"mistral-small-2506",          name:"⚡ Mistral Flash — Instantané",       badge:"⚡ Flash",     desc:"Réponses instantanées, faible latence, très économique",       tokens:50000,  ctx:"4M",   temp:0.42 },
-  { id:"mistral-small-2603",          name:"⚡ Mistral Nova — Contexte Long",     badge:"⚡ Long ctx",  desc:"Contexte très large 375k, analyse de longues conversations",  tokens:375000, ctx:"-",    temp:1.44 },
+  { id:"mistral-small-2603",          name:"⚡ Mistral Nova — Contexte Long",     badge:"⚡ Long ctx",  desc:"Contexte très large 375k, analyse de longues conversations",  tokens:375000, ctx:"-",    temp:1.44, vision:true },
   { id:"labs-mistral-small-creative", name:"✨ CreatiFlow — Créatif",             badge:"✨ Créatif",   desc:"Explosion créative pour brainstorming et idées innovantes",   tokens:50000,  ctx:"4M",   temp:0.42 },
   { id:"open-mistral-nemo",           name:"⚡ Nemo OpenCore — Open Source",      badge:"⚡ Open",      desc:"Polyvalent, open-source, fiable et gratuit",                  tokens:50000,  ctx:"4M",   temp:0.42 },
   { id:"pixtral-12b-2409",            name:"👁 Pixtral Vision — Analyse Images",  badge:"👁 Vision",    desc:"Analyse visuelle multimodale, comprend images et texte",       tokens:50000,  ctx:"4M",   temp:0.42, vision:true },
@@ -21591,7 +21591,7 @@ function updateFilePreview() {
   }
   const f = state.attachedFile;
   const icon = FILE_ICONS[f.type] || '📄';
-  const isVisionModel = state.model.includes('pixtral');
+  const isVisionModel = !!((MODELS.find(function (m) { return m.id === state.model; }) || {}).vision) || state.model.includes('pixtral');
   let html = '';
   html += `<span style="font-size:18px">${icon}</span>`;
   html += `<div style="flex:1;min-width:0">`;
@@ -21649,7 +21649,7 @@ async function sendMessage(overrideText) {
   const model = MODELS.find(m => m.id === state.model) || MODELS[0];
   const cfg = resolveModelConfig(state.model);
   const cm = (state.customModels || []).find(x => x.uid === state.model);
-  const isVision = state.model.includes('pixtral') || !!(cm && cm.vision);
+  const isVision = !!(model && model.vision) || state.model.includes('pixtral') || !!(cm && cm.vision);
   const isAudio = state.model.includes('voxtral') || !!(cm && cm.audio);
   const af = state.attachedFile;
 
