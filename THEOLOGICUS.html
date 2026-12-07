@@ -76990,6 +76990,34 @@ body.theo-read #atc-nav-bar{display:none !important}
 })();
 </script>
 
+<script id="v739-topbar-essentiels">
+/* v739 — BANDEAU SUPERIEUR : actions essentielles en tete, SANS rien deplacer.
+   Mesure a 1440 px : bande de 657 px pour 1049 px de contenu, le bouton
+   #v598-plus (sticky) recouvrait la fin de AGENTS. On ne retire aucun
+   controle : le banc v598 exige que la bande deborde encore a 1280 px et
+   que le menu « Plus » liste TOUS les controles. CSS seul — ordre DOM,
+   ecouteurs et menu ≫ intacts. */
+(function () {
+  'use strict';
+  if (window.__v739Topbar) return;
+  var ESS = ['open-palette', 'open-gsearch', 'open-rapid', 'open-presets'];
+  var api = (window.__v739Topbar = { ESS: ESS.slice() });
+  if (document.getElementById('v739-css')) return;
+  var s = document.createElement('style');
+  s.id = 'v739-css';
+  var regles = '';
+  ESS.forEach(function (id) {
+    regles += '#v6-topbar .header-controls > #' + id
+      + '{order:-2;padding:0 7px!important}';
+  });
+  regles += '#v6-topbar .header-controls > #open-presets{margin-right:8px}'
+    + '#v6-topbar .header-controls > #v598-plus{order:9999}';
+  s.textContent = regles;
+  (document.head || document.documentElement).appendChild(s);
+  api.style = s;
+})();
+</script>
+
 </body>
 </html>
 </html>
