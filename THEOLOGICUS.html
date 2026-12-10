@@ -77614,6 +77614,154 @@ body.theo-read #atc-nav-bar{display:none !important}
     sources: function () { return DERNIER; } };
 })();
 </script>
+<script id="v744-corpus-complet">
+/* v744 — CORPUS SOPHIA COMPLET, modele dedie au panneau Catena.
+   Le contexte IA de Sophia reste BORNE (3 passages / 6000 caracteres) :
+   ce module ne le touche pas. Ici on interroge directement les outils MCP
+   avec une limite haute, on recupere le TEXTE INTEGRAL des passages, et
+   on pagine dans le panneau. Aucune citation n'est invente : les livres
+   sans index verset par verset sont signales. */
+(function () {
+  'use strict';
+  if (window.__v744Corpus) return;
+  var LIMITE = 100, PAR_PAGE = 8;
+  var PASSAGES = [], REF = '', PAGE = 0, TOTAL = 0, MODE_TEXTE = false, CHARGE = false;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function net(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function texteDe(p) {
+    p = p || {};
+    return String(p.english || p.translation || p.text || p.excerpt || p.content || '');
+  }
+  function css() {
+    if (document.getElementById('v744-css')) return;
+    var st = document.createElement('style'); st.id = 'v744-css';
+    st.textContent =
+      '.v744-btn{background:rgba(var(--accent-rgb),.14);border:1px solid rgba(var(--accent-rgb),.4);color:var(--accent);border-radius:8px;padding:8px 11px;font:700 11px Consolas,monospace;cursor:pointer}' +
+      '.v744-barre{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}' +
+      '.v744-nav{background:none;border:1px solid var(--glass-border);color:var(--text-dim);border-radius:7px;padding:5px 9px;cursor:pointer;font:11px Consolas,monospace}' +
+      '.v744-nav:disabled{opacity:.35;cursor:default}' +
+      '.v744-p{font-size:12.5px;line-height:1.65;margin-bottom:8px;padding:9px 4px;border-bottom:1px dashed var(--glass-border)}' +
+      '.v744-txt{white-space:pre-wrap;font-size:12.5px;line-height:1.7;margin:6px 0}' +
+      '.v744-meta{font:11px Consolas,monospace;color:var(--text-dim)}' +
+      '.v744-avert{font-size:11px;line-height:1.5;padding:8px 10px;border-radius:8px;background:rgba(224,108,117,.09);border:1px solid rgba(224,108,117,.3);color:#e0a0a0;margin-bottom:10px}';
+    document.head.appendChild(st);
+  }
+  async function charger(ref) {
+    REF = net(ref); PASSAGES = []; PAGE = 0; TOTAL = 0; MODE_TEXTE = false; CHARGE = false;
+    if (!REF) return { passages: [], total: 0 };
+    if (!window.__SOPHIA || typeof window.__SOPHIA.call !== 'function') return { passages: [], total: 0 };
+    var res = null, mode = 'verset';
+    try {
+      res = await window.__SOPHIA.call('lookup_scripture', { reference: REF, compact: false, limit: LIMITE });
+    } catch (e) { res = null; }
+    var liste = (res && res.passages) || [];
+    if (!liste.length) {
+      /* Livre dont l'index n'existe pas : recherche plein texte, en le disant. */
+      var livre = String(REF).replace(/^[0-9]+\s*/, '').replace(/[ :].*$/, '');
+      try {
+        res = await window.__SOPHIA.call('search_text', { query: livre, compact: false, limit: LIMITE });
+        liste = (res && res.passages) || [];
+        mode = 'texte';
+      } catch (e) { liste = []; }
+    }
+    TOTAL = Number(res && res.total) || liste.length;
+    MODE_TEXTE = mode === 'texte' && liste.length > 0;
+    var ids = liste.map(function (p) { return p && p.id; }).filter(Boolean);
+    var pleins = [];
+    if (ids.length) {
+      try {
+        var det = await window.__SOPHIA.call('get_passages', { ids: ids, include_original: false });
+        pleins = (det && det.passages) || [];
+      } catch (e) { pleins = []; }
+    }
+    /* repli : extraits compacts si get_passages echoue */
+    PASSAGES = pleins.length ? pleins : liste;
+    CHARGE = true;
+    rendu();
+    return { passages: PASSAGES.slice(), total: TOTAL, mode: mode };
+  }
+  function rendu() {
+    var corps = document.getElementById('v743-corps');
+    if (!corps) return;
+    if (!CHARGE) { corps.innerHTML = '<div class="v743-vide">⏳ Chargement du corpus complet…</div>'; return; }
+    var pages = Math.max(1, Math.ceil(PASSAGES.length / PAR_PAGE));
+    if (PAGE >= pages) PAGE = pages - 1;
+    var debut = PAGE * PAR_PAGE, lot = PASSAGES.slice(debut, debut + PAR_PAGE);
+    var h = '<div class="v744-barre"><span class="v744-meta">CORPUS COMPLET · ' + REF + ' · ' +
+      PASSAGES.length + ' passage(s) affiche(s) sur ' + TOTAL + '</span>' +
+      '<button class="v744-nav" data-act="prec"' + (PAGE <= 0 ? ' disabled' : '') + '>◀ Précédent</button>' +
+      '<span class="v744-meta">' + (PAGE + 1) + ' / ' + pages + '</span>' +
+      '<button class="v744-nav" data-act="suiv"' + (PAGE >= pages - 1 ? ' disabled' : '') + '>Suivant ▶</button>' +
+      '<button class="v744-nav" data-act="retour">← Catena courte</button></div>';
+    if (MODE_TEXTE) {
+      h += '<div class="v744-avert">Index verset par verset indisponible pour ce livre : ces passages mentionnent le livre, ils ne sont PAS presentes comme des citations du verset.</div>';
+    }
+    if (!lot.length) h += '<div class="v743-vide">Absent du corpus publie — aucun passage trouve.</div>';
+    lot.forEach(function (p) {
+      var tete = [p.author || '?', p.date ? '(' + p.date + ')' : '', p.work || ''].join(' ').replace(/\s+/g, ' ').trim();
+      var txt = texteDe(p);
+      h += '<div class="v744-p"><div class="v744-titre"><b>' + esc(tete) + '</b> · ' + esc(p.reference || p.id || '') + '</div>' +
+        (txt ? '<div class="v744-txt">' + esc(txt) + '</div>' : '') +
+        (p.sbl_footnote ? '<div class="v744-meta">Note SBL : ' + esc(p.sbl_footnote) + '</div>' : '') +
+        (p.url ? '<div class="v744-meta">' + esc(p.url) + '</div>' : '') + '</div>';
+    });
+    corps.innerHTML = h;
+    corps.querySelectorAll('.v744-nav').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var a = b.dataset.act;
+        if (a === 'prec' && PAGE > 0) { PAGE--; rendu(); }
+        else if (a === 'suiv' && PAGE < pages - 1) { PAGE++; rendu(); }
+        else if (a === 'retour' && window.__v743Catena) {
+          /* La catena courte reste disponible : on relance sa cherche. */
+          var inp = document.getElementById('v743-ref');
+          if (inp) inp.value = REF;
+          Promise.resolve(window.__v743Catena.chercher());
+        }
+      });
+    });
+  }
+  function bouton() {
+    if (document.querySelector('[data-v744-full]')) return;
+    var ligne = document.getElementById('v743-ligne');
+    if (!ligne) { setTimeout(bouton, 120); return; }
+    var b = document.createElement('button');
+    b.className = 'v744-btn'; /* volontairement PAS hud-btn : la palette ne l'indexe pas */
+    b.setAttribute('data-v744-full', '1');
+    b.title = 'Charger tous les passages du corpus pour cette reference, en texte integral';
+    b.textContent = '📚 Corpus complet';
+    b.addEventListener('click', function () {
+      var inp = document.getElementById('v743-ref');
+      var ref = inp ? String(inp.value || '') : '';
+      Promise.resolve(charger(ref));
+    });
+    ligne.appendChild(b);
+  }
+  css();
+  var AMORCE = null, HOOK = false, ESSAIS = 0;
+  function amorcage() {
+    ESSAIS++;
+    var ligne = document.getElementById('v743-ligne');
+    if (ligne) bouton();
+    var ouvre = document.getElementById('open-catena-modal');
+    if (ouvre && !HOOK) {
+      HOOK = true;
+      ouvre.addEventListener('click', function () { setTimeout(bouton, 0); });
+    }
+    if ((ligne && HOOK) || ESSAIS > 400) { if (AMORCE) clearInterval(AMORCE); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { AMORCE = setInterval(amorcage, 60); });
+  else AMORCE = setInterval(amorcage, 60);
+  window.__v744Corpus = {
+    api: true, charger: charger, rendu: rendu,
+    passages: function () { return PASSAGES.slice(); },
+    etat: function () { return { ref: REF, page: PAGE, total: TOTAL, modeTexte: MODE_TEXTE, charge: CHARGE }; }
+  };
+})();
+</script>
 </body>
 </html>
 </html>
