@@ -77021,6 +77021,206 @@ body.theo-read #atc-nav-bar{display:none !important}
 })();
 </script>
 
+<script id="v741-revision">
+/* v741 — REPETITION ESPACEE (SM-2 minimal) sur les surlignages et notes d'etude.
+   Source : theo_panel_marks_v1 ({id,key,text,color}) et theo_panel_notes_v1
+   ({id,key,anchor,note,ts,type}). Etat : theo_srs_v1 (localStorage, comme les
+   autres donnees d'etude). Aucune donnee existante n'est modifiee. */
+(function () {
+  'use strict';
+  if (window.__v741Srs) return;
+  var CLE = 'theo_srs_v1', MARKS = 'theo_panel_marks_v1', NOTES = 'theo_panel_notes_v1';
+  var JOUR = 86400000, PAN = null, REVELE = false, COURANTE = null;
+
+  function lire(k) {
+    try { var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function ecrire(k, a) {
+    try { localStorage.setItem(k, JSON.stringify(a)); return true; } catch (e) { return false; }
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function net(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function source(key) {
+    var k = net(key);
+    if (k.indexOf('v167#') === 0) return 'Bible · ' + k.slice(5);
+    if (k.indexOf('v183#') === 0) return 'Coran · ' + k.slice(5);
+    return k || 'Selection';
+  }
+  function extraire() {
+    var out = [];
+    lire(MARKS).forEach(function (m) {
+      var t = net(m && m.text);
+      if (!m || !m.id || !t) return;
+      out.push({ id: 'mk:' + m.id, src: 'mark', ref: source(m.key),
+        recto: 'Que contient ce passage surligne ?', verso: t });
+    });
+    lire(NOTES).forEach(function (n) {
+      var t = net(n && n.note);
+      if (!n || !n.id || !t) return;
+      out.push({ id: 'nt:' + n.id, src: 'note', ref: source(n.key || n.anchor),
+        recto: 'Que disait ma note sur ce passage ?', verso: t });
+    });
+    return out;
+  }
+  function creer() {
+    var arr = lire(CLE), connus = {}, gardes = [], cree = 0;
+    arr.forEach(function (c) { if (c && c.id) connus[c.id] = c; });
+    extraire().forEach(function (it) {
+      var c = connus[it.id];
+      if (!c) {
+        c = { id: it.id, ef: 2.5, iv: 0, rep: 0, due: Date.now(), last: 0 };
+        connus[it.id] = c; cree++;
+      }
+      c.src = it.src; c.ref = it.ref; c.recto = it.recto; c.verso = it.verso;
+      gardes.push(c);
+    });
+    ecrire(CLE, gardes);
+    return { cree: cree, total: gardes.length };
+  }
+  function noter(c, q) {
+    var ef = Math.max(1.3, Number(c.ef) || 2.5);
+    ef = ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
+    c.ef = Math.round(Math.max(1.3, ef) * 100) / 100;
+    if (q < 3) { c.rep = 0; c.iv = 1; }
+    else {
+      c.rep = (Number(c.rep) || 0) + 1;
+      c.iv = c.rep === 1 ? 1 : c.rep === 2 ? 6 : Math.max(1, Math.round((Number(c.iv) || 1) * c.ef));
+    }
+    c.last = Date.now();
+    c.due = c.last + c.iv * JOUR;
+    return c;
+  }
+  function dues() {
+    var now = Date.now();
+    return lire(CLE).filter(function (c) { return c && Number(c.due) <= now; })
+      .sort(function (a, b) { return Number(a.due) - Number(b.due); });
+  }
+  function toast(m) { try { if (typeof window.toast === 'function') window.toast(m, 'info'); } catch (e) {} }
+  function css() {
+    if (document.getElementById('v741-css')) return;
+    var st = document.createElement('style'); st.id = 'v741-css';
+    st.textContent =
+      '#v741-pan{position:fixed;inset:0;z-index:130000;background:rgba(3,8,18,.78);display:none;align-items:center;justify-content:center;padding:20px}' +
+      '#v741-pan.open{display:flex}' +
+      '#v741-box{width:620px;max-width:96vw;max-height:86vh;overflow:auto;background:var(--bg-card);border:1px solid var(--glass-border);border-radius:16px;padding:16px 18px;box-shadow:0 24px 70px rgba(0,0,0,.6);color:var(--text-secondary)}' +
+      '#v741-head{display:flex;justify-content:space-between;align-items:center;font:700 13px Consolas,monospace;letter-spacing:1px;color:var(--accent)}' +
+      '#v741-head button{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:16px}' +
+      '#v741-stats{font:11px Consolas,monospace;color:var(--text-dim);margin:10px 0 6px}' +
+      '#v741-actions{display:flex;gap:8px;margin-bottom:10px}' +
+      '#v741-actions button,.v741-notes button{background:rgba(var(--accent-rgb),.12);border:1px solid rgba(var(--accent-rgb),.35);color:var(--accent);border-radius:8px;padding:6px 10px;font:700 11px Consolas,monospace;cursor:pointer}' +
+      '#v741-card{border-top:1px solid var(--glass-border);padding-top:12px;min-height:150px}' +
+      '.v741-ref{font:11px Consolas,monospace;color:var(--text-dim);margin-bottom:10px}' +
+      '.v741-recto{font-size:17px;line-height:1.5;margin-bottom:14px}' +
+      '.v741-verso{font-size:13px;line-height:1.6;white-space:pre-wrap;padding:12px;border-radius:10px;background:rgba(var(--accent-rgb),.08);border:1px solid rgba(var(--accent-rgb),.18);margin-bottom:14px}' +
+      '.v741-vide{font-size:13px;color:var(--text-dim);padding:24px 0;text-align:center}' +
+      '.v741-notes{display:flex;gap:8px;flex-wrap:wrap}';
+    document.head.appendChild(st);
+  }
+  function rendu() {
+    if (!PAN) return;
+    var arr = lire(CLE), list = dues(), st = document.getElementById('v741-stats');
+    var zone = document.getElementById('v741-card');
+    if (!zone) return;
+    var prochaine = arr.filter(function (c) { return c && Number(c.due) > Date.now(); })
+      .sort(function (a, b) { return Number(a.due) - Number(b.due); })[0];
+    st.textContent = 'Dues : ' + list.length + ' / ' + arr.length + ' cartes' +
+      (prochaine ? ' · prochaine dans ' + Math.ceil((Number(prochaine.due) - Date.now()) / JOUR) + ' j' : '');
+    if (!list.length) {
+      COURANTE = null; REVELE = false;
+      zone.innerHTML = '<div class="v741-vide">Rien a reviser pour l’instant.<br><span style="font-size:11px">Clique « Creer les cartes » apres avoir surligne ou note un passage.</span></div>';
+      return;
+    }
+    var c = list[0]; COURANTE = c;
+    var h = '<div class="v741-ref">' + esc(c.ref || '') + ' · ' + esc(c.src === 'note' ? 'note' : 'surlignage') + '</div>' +
+      '<div class="v741-recto">' + esc(c.recto || 'Que contient ce passage ?') + '</div>';
+    if (!REVELE) {
+      h += '<button id="v741-reveal">Afficher la reponse  [espace]</button>';
+    } else {
+      h += '<div class="v741-verso">' + esc(c.verso || '') + '</div>' +
+        '<div class="v741-notes">' +
+        '<button data-q="2">1 · A revoir</button><button data-q="3">2 · Presque</button>' +
+        '<button data-q="4">3 · Bien</button><button data-q="5">4 · Facile</button></div>';
+    }
+    zone.innerHTML = h;
+    var rv = document.getElementById('v741-reveal');
+    if (rv) rv.addEventListener('click', reveler);
+    zone.querySelectorAll('.v741-notes button').forEach(function (b) {
+      b.addEventListener('click', function () { noterCourant(Number(b.dataset.q)); });
+    });
+  }
+  function reveler() { REVELE = true; rendu(); }
+  function noterCourant(q) {
+    if (!COURANTE) return;
+    var arr = lire(CLE), cible = null;
+    for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id === COURANTE.id) { cible = arr[i]; break; } }
+    if (!cible) return;
+    noter(cible, q);
+    ecrire(CLE, arr);
+    COURANTE = null; REVELE = false;
+    rendu();
+  }
+  function clavier(e) {
+    if (!PAN || !PAN.classList.contains('open')) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (e.key === ' ' || e.code === 'Space') {
+      e.preventDefault(); if (!REVELE) reveler(); return;
+    }
+    var q = { '1': 2, '2': 3, '3': 4, '4': 5 }[e.key];
+    if (q && REVELE) { e.preventDefault(); noterCourant(q); }
+  }
+  function fermer() { if (PAN) PAN.classList.remove('open'); }
+  function ouvrir() {
+    if (!PAN) {
+      css();
+      PAN = document.createElement('div'); PAN.id = 'v741-pan';
+      PAN.innerHTML = '<div id="v741-box"><div id="v741-head"><span>🔁 REVISION ESPACEE</span><button id="v741-close" aria-label="Fermer">✕</button></div>' +
+        '<div id="v741-stats"></div><div id="v741-actions"><button id="v741-seed">➕ Creer les cartes</button></div>' +
+        '<div id="v741-card"></div></div>';
+      document.body.appendChild(PAN);
+      PAN.addEventListener('click', function (e) { if (e.target === PAN) fermer(); });
+      document.getElementById('v741-close').addEventListener('click', fermer);
+      document.getElementById('v741-seed').addEventListener('click', function () {
+        var r = creer(); REVELE = false; rendu();
+        toast('Cartes : ' + r.total + ' (' + r.cree + ' nouvelles)');
+      });
+      document.addEventListener('keydown', clavier);
+    }
+    PAN.classList.add('open'); rendu();
+  }
+  function bouton() {
+    if (document.getElementById('open-srs-modal')) return;
+    var b = document.createElement('button');
+    b.className = 'hud-btn'; b.id = 'open-srs-modal';
+    b.title = 'Revision espacee : cartes a partir de tes surlignages et notes';
+    b.textContent = '🔁 REVISION';
+    b.addEventListener('click', ouvrir);
+    var m = document.getElementById('v6-more-menu');
+    if (m) { m.appendChild(b); return; }
+    var ref = document.getElementById('open-etude-modal');
+    if (ref && ref.parentNode) { ref.parentNode.insertBefore(b, ref.nextSibling); return; }
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++;
+      var mm = document.getElementById('v6-more-menu');
+      if (mm) { mm.appendChild(b); clearInterval(t); return; }
+      if (tries > 200) clearInterval(t);
+    }, 50);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bouton);
+  else bouton();
+
+  window.__v741Srs = {
+    CLE: CLE, JOUR: JOUR, lire: lire, ecrire: ecrire, extraire: extraire,
+    creer: creer, noter: noter, dues: dues, rendu: rendu,
+    ouvrir: ouvrir, fermer: fermer, api: true
+  };
+})();
+</script>
 </body>
 </html>
 </html>
