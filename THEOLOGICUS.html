@@ -51578,6 +51578,7 @@ window.continueTradApart = async function (msgId) {
   var EXACT = [
     'theo_panel_marks_v1',       /* surlignages / encadrés des panneaux */
     'theo_panel_notes_v1',       /* commentaires / notes d'étude */
+    'theo_srs_v1',               /* v741 — cartes de revision espacee */
     'theo_basket_v1',            /* panier de la feuille d'étude */
     'theo_favorites_v1',         /* favoris */
     'theo_history_v1',           /* historique des passages */
@@ -61514,7 +61515,7 @@ window.continueTradApart = async function (msgId) {
     { nom: 'Étudier', ids: ['open-sources','open-dossier','open-notes','open-etude-modal',
       'v443-biblio-btn','v444-plans-btn','v445-fiche-btn','v461-entree',
       'v577-menu-entry','v578-menu-entry','v579-menu-entry','v580-menu-entry',
-      'v581-menu-entry','v160-fig-btn','open-lectio-modal','open-srs-modal'] },
+      'v581-menu-entry','v160-fig-btn','open-lectio-modal','open-srs-modal','open-quiz-modal','open-catena-modal'] },
     { nom: 'Chercher', ids: ['open-gsearch','open-rapid','open-semsearch-modal',
       'open-concordance','open-themes','open-ta-sujets','v448-sem-btn',
       'v447-par-btn','v181-cite-btn'] },
@@ -77030,7 +77031,7 @@ body.theo-read #atc-nav-bar{display:none !important}
   'use strict';
   if (window.__v741Srs) return;
   var CLE = 'theo_srs_v1', MARKS = 'theo_panel_marks_v1', NOTES = 'theo_panel_notes_v1';
-  var JOUR = 86400000, PAN = null, REVELE = false, COURANTE = null;
+  var JOUR = 86400000, PAN = null, REVELE = false, COURANTE = null, STATS_VUE = false;
 
   function lire(k) {
     try { var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a : []; }
@@ -77064,6 +77065,21 @@ body.theo-read #atc-nav-bar{display:none !important}
       out.push({ id: 'nt:' + n.id, src: 'note', ref: source(n.key || n.anchor),
         recto: 'Que disait ma note sur ce passage ?', verso: t });
     });
+    /* Surlignages du chat (state.messages, persistance IDB canonique). */
+    try {
+      var _st = (typeof state !== 'undefined') ? state : window.state;
+      var _ms = (_st && _st.messages) || [];
+      _ms.forEach(function (m) {
+        if (!m || !Array.isArray(m.marks)) return;
+        m.marks.forEach(function (mk) {
+          var t = net(mk && mk.text);
+          if (!mk || !mk.id || !t) return;
+          out.push({ id: 'cm:' + (m.ts || 'x') + ':' + mk.id, src: 'chat',
+            ref: 'Chat · ' + (m.ts ? new Date(m.ts).toLocaleDateString() : 'conversation'),
+            recto: 'Que contient ce passage surligne dans le chat ?', verso: t });
+        });
+      });
+    } catch (e) {}
     return out;
   }
   function creer() {
@@ -77120,8 +77136,44 @@ body.theo-read #atc-nav-bar{display:none !important}
       '.v741-notes{display:flex;gap:8px;flex-wrap:wrap}';
     document.head.appendChild(st);
   }
+  function renduStats() {
+    var arr = lire(CLE), list = dues(), st = document.getElementById('v741-stats');
+    var zone = document.getElementById('v741-card');
+    if (!zone) return;
+    if (st) st.textContent = 'Statistiques · ' + arr.length + ' cartes';
+    var rep = 0, efSum = 0, parJour = {}, lastN = 0;
+    arr.forEach(function (c) {
+      rep += Number(c.rep) || 0;
+      efSum += Number(c.ef) || 2.5;
+      if (c.last) {
+        lastN++;
+        var k = new Date(Number(c.last)).toISOString().slice(0, 10);
+        parJour[k] = (parJour[k] || 0) + 1;
+      }
+    });
+    var bars = '';
+    for (var i = 6; i >= 0; i--) {
+      var dt = new Date(Date.now() - i * 86400000), k = dt.toISOString().slice(0, 10);
+      var n = parJour[k] || 0;
+      bars += '<span title="' + k + ' : ' + n + ' revision(s)" style="display:inline-flex;align-items:flex-end;width:26px;height:' +
+        (10 + Math.min(n, 8) * 6) + 'px;background:rgba(var(--accent-rgb),' + (0.25 + Math.min(n, 4) * 0.16) +
+        ');border-radius:3px 3px 0 0;margin-right:4px"></span>';
+    }
+    var moy = arr.length ? (efSum / arr.length) : 0;
+    zone.innerHTML = '<div class="v741-ref">STATISTIQUES DE REVISION</div>' +
+      '<div style="font-size:13px;line-height:1.9">Cartes : ' + arr.length + '<br>Dues maintenant : ' + list.length +
+      '<br>Notations enregistrees : ' + lastN + '<br>Repetitions cumulees : ' + rep +
+      '<br>Facilite moyenne : ' + moy.toFixed(2) + '</div>' +
+      '<div style="font:10px Consolas,monospace;color:var(--text-dim);margin:14px 0 4px">7 derniers jours</div>' +
+      '<div style="display:flex;align-items:flex-end;height:60px">' + bars + '</div>' +
+      '<button id="v741-stats-back" style="margin-top:14px;background:none;border:1px solid var(--glass-border);color:var(--text-dim);border-radius:8px;padding:6px 10px;cursor:pointer">← Retour aux cartes</button>';
+    var back = document.getElementById('v741-stats-back');
+    if (back) back.addEventListener('click', function () { STATS_VUE = false; rendu(); });
+  }
+
   function rendu() {
     if (!PAN) return;
+    if (STATS_VUE) { renduStats(); return; }
     var arr = lire(CLE), list = dues(), st = document.getElementById('v741-stats');
     var zone = document.getElementById('v741-card');
     if (!zone) return;
@@ -77179,7 +77231,7 @@ body.theo-read #atc-nav-bar{display:none !important}
       css();
       PAN = document.createElement('div'); PAN.id = 'v741-pan';
       PAN.innerHTML = '<div id="v741-box"><div id="v741-head"><span>🔁 REVISION ESPACEE</span><button id="v741-close" aria-label="Fermer">✕</button></div>' +
-        '<div id="v741-stats"></div><div id="v741-actions"><button id="v741-seed">➕ Creer les cartes</button></div>' +
+        '<div id="v741-stats"></div><div id="v741-actions"><button id="v741-seed">➕ Creer les cartes</button><button id="v741-stats-btn">📊 Statistiques</button></div>' +
         '<div id="v741-card"></div></div>';
       document.body.appendChild(PAN);
       PAN.addEventListener('click', function (e) { if (e.target === PAN) fermer(); });
@@ -77187,6 +77239,9 @@ body.theo-read #atc-nav-bar{display:none !important}
       document.getElementById('v741-seed').addEventListener('click', function () {
         var r = creer(); REVELE = false; rendu();
         toast('Cartes : ' + r.total + ' (' + r.cree + ' nouvelles)');
+      });
+      document.getElementById('v741-stats-btn').addEventListener('click', function () {
+        STATS_VUE = !STATS_VUE; rendu();
       });
       document.addEventListener('keydown', clavier);
     }
@@ -77219,6 +77274,344 @@ body.theo-read #atc-nav-bar{display:none !important}
     creer: creer, noter: noter, dues: dues, rendu: rendu,
     ouvrir: ouvrir, fermer: fermer, api: true
   };
+})();
+</script>
+<script id="v742-quiz-ia">
+/* v742 — QUIZ IA sur un passage. Une seule question nette par carte,
+   jusqu'a 5 questions, notee sur 5. Repli DETERMINISTE (texte a trous)
+   si aucun modele n'est disponible : le bouton ne devient jamais muet. */
+(function () {
+  'use strict';
+  if (window.__v742Quiz) return;
+  var PAN = null, QUESTIONS = [], SCORE = 0, REPONDU = 0;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function net(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function css() {
+    if (document.getElementById('v742-css')) return;
+    var st = document.createElement('style'); st.id = 'v742-css';
+    st.textContent =
+      '#v742-pan{position:fixed;inset:0;z-index:130100;background:rgba(3,8,18,.8);display:none;align-items:center;justify-content:center;padding:20px}' +
+      '#v742-pan.open{display:flex}' +
+      '#v742-box{width:700px;max-width:96vw;max-height:88vh;overflow:auto;background:var(--bg-card);border:1px solid var(--glass-border);border-radius:16px;padding:16px 18px;box-shadow:0 24px 70px rgba(0,0,0,.6);color:var(--text-secondary)}' +
+      '#v742-head{display:flex;justify-content:space-between;align-items:center;font:700 13px Consolas,monospace;letter-spacing:1px;color:var(--accent)}' +
+      '#v742-head button{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:16px}' +
+      '#v742-texte{width:100%;min-height:90px;resize:vertical;background:rgba(var(--accent-rgb),.06);border:1px solid var(--glass-border);border-radius:10px;color:var(--text-secondary);padding:10px;font:12px/1.5 Consolas,monospace;box-sizing:border-box}' +
+      '#v742-gen{margin-top:8px;background:rgba(var(--accent-rgb),.14);border:1px solid rgba(var(--accent-rgb),.4);color:var(--accent);border-radius:8px;padding:7px 12px;font:700 11px Consolas,monospace;cursor:pointer}' +
+      '#v742-score{font:11px Consolas,monospace;color:var(--text-dim);margin:10px 0 4px}' +
+      '.v742-q{padding:10px 0;border-bottom:1px dashed var(--glass-border)}' +
+      '.v742-qtitle{font-size:13px;line-height:1.5;margin-bottom:7px}' +
+      '.v742-opt{display:block;width:100%;text-align:left;margin:3px 0;padding:7px 9px;border:1px solid var(--glass-border);border-radius:7px;background:transparent;color:var(--text-secondary);font:12px Consolas,monospace;cursor:pointer}' +
+      '.v742-opt.ok{border-color:#4fbf8b;color:#4fbf8b}' +
+      '.v742-opt.ko{border-color:#e06c75;color:#e06c75}' +
+      '.v742-why{font-size:11px;color:var(--text-dim);margin-top:5px;line-height:1.5}' +
+      '.v742-att{font-size:11px;color:var(--text-dim);padding:18px 0;text-align:center}';
+    document.head.appendChild(st);
+  }
+  function parser(brut) {
+    var s = String(brut || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    var a = s.indexOf('['), b = s.lastIndexOf(']');
+    if (a < 0 || b <= a) return [];
+    try { var o = JSON.parse(s.slice(a, b + 1)); if (!Array.isArray(o)) return []; return nettoie(o); }
+    catch (e) { return []; }
+  }
+  function nettoie(o) {
+    var out = [];
+    for (var i = 0; i < o.length && out.length < 5; i++) {
+      var q = o[i];
+      if (!q) continue;
+      var titre = net(q.q || q.question || q.text);
+      var opts = Array.isArray(q.options || q.choices || q.reponses) ? (q.options || q.choices || q.reponses) : [];
+      if (opts.length !== 4 || !titre) continue;
+      var rep = Number(q.answer != null ? q.answer : q.correct);
+      if (!(rep >= 0 && rep <= 3)) continue;
+      var props = opts.map(net);
+      if (props.some(function (x) { return !x; })) continue;
+      out.push({ q: titre, options: props, answer: rep, why: net(q.why || q.explanation || '') });
+    }
+    return out;
+  }
+  function fallback(texte) {
+    var phrases = String(texte || '').split(/[.!?]+/).map(net).filter(function (p) { return p.length >= 30; });
+    var mots = String(texte || '').toLowerCase().match(/[a-zà-ÿ]{5,}/g) || [];
+    var uniques = [];
+    mots.forEach(function (m) { if (uniques.indexOf(m) < 0 && uniques.length < 12) uniques.push(m); });
+    var out = [];
+    for (var i = 0; i < phrases.length && out.length < 3 && uniques.length >= 4; i++) {
+      var cible = uniques[i % uniques.length];
+      var autres = uniques.filter(function (m) { return m !== cible; }).slice(0, 3);
+      if (autres.length < 3) break;
+      var options = autres.slice(); options.splice((i + 1) % 4, 0, cible);
+      var masquee = phrases[i].replace(new RegExp(cible, 'i'), '______');
+      out.push({ q: 'Mot manquant : « ' + masquee + ' »', options: options,
+        answer: options.indexOf(cible), why: 'Repli local (sans IA) : le mot etait « ' + cible + ' ».' });
+    }
+    return out;
+  }
+  async function generer() {
+    var zone = document.getElementById('v742-texte');
+    var texte = net(zone ? zone.value : '');
+    var body = document.getElementById('v742-body');
+    if (!body) return [];
+    if (texte.length < 40) {
+      body.innerHTML = '<div class="v742-att">Colle au moins 40 caracteres de passage.</div>';
+      return [];
+    }
+    var cfg = null, chaine = [];
+    try {
+      if (typeof resolveModelConfig === 'function') {
+        var _st2 = (typeof state !== 'undefined') ? state : window.state;
+        cfg = resolveModelConfig((_st2 && _st2.agent && _st2.agent.modelPref) || (_st2 && _st2.model));
+      }
+      if (cfg && cfg.apiKey) chaine.push(cfg);
+      if (window.__cfgChaineSecours) {
+        (window.__cfgChaineSecours(cfg) || []).forEach(function (c) { chaine.push(c); });
+      }
+    } catch (e) {}
+    var qs = [];
+    var sys = 'Tu es un professeur de theologie. A partir du passage fourni, produis UNIQUEMENT un tableau JSON de 3 questions a choix multiple. ' +
+      'Schema strict: [{"q":"question courte","options":["a","b","c","d"],"answer":0,"why":"explication courte"}]. ' +
+      'answer est l’index de la bonne reponse (0 a 3). Ne reinvente pas le passage. Aucun texte hors JSON.';
+    for (var i = 0; i < chaine.length && !qs.length; i++) {
+      try {
+        var brut = await callLLM(chaine[i], [{ role: 'system', content: sys }, { role: 'user', content: texte }],
+          { temperature: 0.2, max_tokens: 1400 });
+        qs = parser(brut);
+      } catch (e) {}
+    }
+    var origine = qs.length ? 'IA' : 'repli local';
+    if (!qs.length) qs = fallback(texte);
+    QUESTIONS = qs; SCORE = 0; REPONDU = 0;
+    rendu(origine);
+    return qs;
+  }
+  function rendu(origine) {
+    var body = document.getElementById('v742-body'), sc = document.getElementById('v742-score');
+    if (!body) return;
+    if (sc) sc.textContent = SCORE + ' / ' + REPONDU + ' bonnes reponses' + (origine ? ' · ' + origine : '');
+    if (!QUESTIONS.length) {
+      body.innerHTML = '<div class="v742-att">Aucune question generée.</div>'; return;
+    }
+    var h = '';
+    QUESTIONS.forEach(function (qq, i) {
+      h += '<div class="v742-q" data-q="' + i + '"><div class="v742-qtitle">' + (i + 1) + '. ' + esc(qq.q) + '</div>';
+      qq.options.forEach(function (o, j) {
+        h += '<button class="v742-opt" data-q="' + i + '" data-o="' + j + '">' + String.fromCharCode(65 + j) + ') ' + esc(o) + '</button>';
+      });
+      h += '<div class="v742-why" data-why="' + i + '" style="display:none">' + esc(qq.why) + '</div></div>';
+    });
+    body.innerHTML = h;
+    body.querySelectorAll('.v742-opt').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = Number(b.dataset.q), j = Number(b.dataset.o);
+        var bloc = body.querySelector('.v742-q[data-q="' + i + '"]');
+        if (!bloc || bloc.dataset.done) return;
+        bloc.dataset.done = '1';
+        var juste = j === QUESTIONS[i].answer;
+        if (juste) SCORE++;
+        REPONDU++;
+        bloc.querySelectorAll('.v742-opt').forEach(function (x, k) {
+          if (k === QUESTIONS[i].answer) x.classList.add('ok');
+          else if (k === j) x.classList.add('ko');
+        });
+        var why = bloc.querySelector('.v742-why');
+        if (why) { why.style.display = 'block'; why.textContent = (juste ? '✓ ' : '✗ ') + QUESTIONS[i].why; }
+        renduScore();
+      });
+    });
+  }
+  function renduScore() {
+    var sc = document.getElementById('v742-score');
+    if (sc) sc.textContent = SCORE + ' / ' + REPONDU + ' bonnes reponses';
+  }
+  function fermer() { if (PAN) PAN.classList.remove('open'); }
+  function ouvrir() {
+    if (!PAN) {
+      css();
+      PAN = document.createElement('div'); PAN.id = 'v742-pan';
+      PAN.innerHTML = '<div id="v742-box"><div id="v742-head"><span>❓ QUIZ THEOLOGIQUE</span><button id="v742-close" aria-label="Fermer">✕</button></div>' +
+        '<div style="font-size:11px;color:var(--text-dim);margin:10px 0 6px"> Passage (sélection ou collage) :</div>' +
+        '<textarea id="v742-texte" placeholder="Sélectionne un passage puis ouvre ce panneau, ou colle un texte."></textarea>' +
+        '<button id="v742-gen">✨ Générer 3 questions</button><div id="v742-score"></div><div id="v742-body"></div></div>';
+      document.body.appendChild(PAN);
+      PAN.addEventListener('click', function (e) { if (e.target === PAN) fermer(); });
+      document.getElementById('v742-close').addEventListener('click', fermer);
+      document.getElementById('v742-gen').addEventListener('click', function () {
+        var b = document.getElementById('v742-gen'); b.disabled = true; b.textContent = '⏳ Génération…';
+        Promise.resolve(generer()).then(function () {
+          b.disabled = false; b.textContent = '✨ Générer 3 questions';
+        }, function () { b.disabled = false; b.textContent = '✨ Générer 3 questions'; });
+      });
+    }
+    var sel = '';
+    try { sel = String(window.getSelection() || '').trim(); } catch (e) {}
+    if (sel.length < 40 && window.__v741Srs) {
+      try {
+        var cs = window.__v741Srs.lire(window.__v741Srs.CLE);
+        if (cs.length) sel = String(cs[cs.length - 1].verso || '');
+      } catch (e) {}
+    }
+    if (sel) document.getElementById('v742-texte').value = sel;
+    PAN.classList.add('open');
+  }
+  function bouton() {
+    if (document.getElementById('open-quiz-modal')) return;
+    var b = document.createElement('button');
+    b.className = 'hud-btn'; b.id = 'open-quiz-modal';
+    b.title = 'Generer un quiz a partir d’un passage selectionne ou d’une carte de revision';
+    b.textContent = '❓ QUIZ IA';
+    b.addEventListener('click', ouvrir);
+    var m = document.getElementById('v6-more-menu');
+    if (m) { m.appendChild(b); return; }
+    var ref = document.getElementById('open-srs-modal');
+    if (ref && ref.parentNode) { ref.parentNode.insertBefore(b, ref.nextSibling); return; }
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++; var mm = document.getElementById('v6-more-menu');
+      if (mm) { mm.appendChild(b); clearInterval(t); return; }
+      if (tries > 200) clearInterval(t);
+    }, 50);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bouton);
+  else bouton();
+  window.__v742Quiz = { api: true, ouvrir: ouvrir, generer: generer, parser: parser, fallback: fallback,
+    questions: function () { return QUESTIONS.slice(); }, score: function () { return SCORE + '/' + REPONDU; } };
+})();
+</script>
+<script id="v743-catena">
+/* v743 — CATENA : les Pères alignes sur une reference biblique, via le
+   corpus deja integre (window.__SOPHIA). Aucune citation inventee :
+   si le corpus ne donne rien, on l'ecrit explicitement. */
+(function () {
+  'use strict';
+  if (window.__v743Catena) return;
+  var PAN = null, DERNIER = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function net(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function css() {
+    if (document.getElementById('v743-css')) return;
+    var st = document.createElement('style'); st.id = 'v743-css';
+    st.textContent =
+      '#v743-pan{position:fixed;inset:0;z-index:130200;background:rgba(3,8,18,.8);display:none;align-items:center;justify-content:center;padding:20px}' +
+      '#v743-pan.open{display:flex}' +
+      '#v743-box{width:700px;max-width:96vw;max-height:88vh;overflow:auto;background:var(--bg-card);border:1px solid var(--glass-border);border-radius:16px;padding:16px 18px;box-shadow:0 24px 70px rgba(0,0,0,.6);color:var(--text-secondary)}' +
+      '#v743-head{display:flex;justify-content:space-between;align-items:center;font:700 13px Consolas,monospace;letter-spacing:1px;color:var(--accent)}' +
+      '#v743-head button{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:16px}' +
+      '#v743-ligne{display:flex;gap:8px;margin:12px 0}' +
+      '#v743-ref{flex:1;background:rgba(var(--accent-rgb),.06);border:1px solid var(--glass-border);border-radius:8px;color:var(--text-secondary);padding:8px 10px;font:12px Consolas,monospace;box-sizing:border-box}' +
+      '#v743-go{background:rgba(var(--accent-rgb),.14);border:1px solid rgba(var(--accent-rgb),.4);color:var(--accent);border-radius:8px;padding:8px 12px;font:700 11px Consolas,monospace;cursor:pointer}' +
+      '#v743-corps{border-top:1px solid var(--glass-border);padding-top:12px;min-height:120px}' +
+      '.v743-avert{font-size:11px;line-height:1.5;padding:8px 10px;border-radius:8px;background:rgba(224,108,117,.09);border:1px solid rgba(224,108,117,.3);color:#e0a0a0;margin-bottom:10px}' +
+      '.v743-src{padding:9px 0;border-bottom:1px dashed var(--glass-border)}' +
+      '.v743-titre{font-size:13px;color:#bfd4ff}' +
+      '.v743-meta{font:11px Consolas,monospace;color:var(--text-dim);margin-top:3px}' +
+      '.v743-note{font-size:11px;color:var(--text-dim);margin-top:5px;line-height:1.5}' +
+      '.v743-url{font:10px Consolas,monospace;color:var(--accent);word-break:break-all}' +
+      '.v743-vide{font-size:12px;color:var(--text-dim);padding:22px 0;text-align:center}';
+    document.head.appendChild(st);
+  }
+  function rendu(donnees) {
+    var corps = document.getElementById('v743-corps');
+    if (!corps) return;
+    DERNIER = donnees;
+    if (!donnees) {
+      corps.innerHTML = '<div class="v743-vide">Absent du corpus publié — aucun Père cite pour cette reference.</div>';
+      return;
+    }
+    var src = Array.isArray(donnees.sources) ? donnees.sources : [];
+    var bloc = String(donnees.bloc || '');
+    var h = '';
+    if (/INDEX VERSET PAR VERSET NON DISPONIBLE/.test(bloc)) {
+      h += '<div class="v743-avert">Index verset par verset indisponible pour ce livre : les passages trouves mentionnent le livre, ils ne sont PAS presentes comme des citations du verset.</div>';
+    }
+    if (bloc && !src.length) {
+      h += '<div class="v743-vide">Aucun extrait exploitable dans le corpus publie.</div>';
+    }
+    src.forEach(function (s) {
+      var tete = [s.auteur || '?', s.date ? '(' + s.date + ')' : '', s.oeuvre || ''].join(' ').replace(/\s+/g, ' ').trim();
+      h += '<div class="v743-src"><div class="v743-titre">' + esc(tete) + '</div>' +
+        '<div class="v743-meta">' + esc(s.reference || s.id || '') + '</div>' +
+        (s.note ? '<div class="v743-note">' + esc(s.note) + '</div>' : '') +
+        (s.url ? '<div class="v743-url">' + esc(s.url) + '</div>' : '') + '</div>';
+    });
+    corps.innerHTML = h || '<div class="v743-vide">Aucune source renvoyee.</div>';
+  }
+  async function chercher() {
+    var inp = document.getElementById('v743-ref');
+    var ref = net(inp ? inp.value : '');
+    var corps = document.getElementById('v743-corps');
+    if (!ref) { if (corps) corps.innerHTML = '<div class="v743-vide">Entre une reference, ex. « Jn 3:5 ».</div>'; return null; }
+    if (corps) corps.innerHTML = '<div class="v743-vide">⏳ Interrogation du corpus des Pères…</div>';
+    var d = null;
+    try {
+      if (window.__SOPHIA && typeof window.__SOPHIA.contexte === 'function') {
+        d = await window.__SOPHIA.contexte(ref, { patristique: true });
+      }
+    } catch (e) { d = null; }
+    rendu(d);
+    return d;
+  }
+  function fermer() { if (PAN) PAN.classList.remove('open'); }
+  function ouvrir(prefill) {
+    if (!PAN) {
+      css();
+      PAN = document.createElement('div'); PAN.id = 'v743-pan';
+      PAN.innerHTML = '<div id="v743-box"><div id="v743-head"><span>🧔 CATENA DES PERES</span><button id="v743-close" aria-label="Fermer">✕</button></div>' +
+        '<div style="font-size:11px;color:var(--text-dim)">Bibliotheque des Peres (grec/latin, jusqu’a ~451). Traduction anglaise par IA, couverture partielle.</div>' +
+        '<div id="v743-ligne"><input id="v743-ref" placeholder="Jn 3:5" aria-label="Reference biblique"><button id="v743-go">🔍 Chercher</button></div>' +
+        '<div id="v743-corps"></div></div>';
+      document.body.appendChild(PAN);
+      PAN.addEventListener('click', function (e) { if (e.target === PAN) fermer(); });
+      document.getElementById('v743-close').addEventListener('click', fermer);
+      document.getElementById('v743-go').addEventListener('click', function () { Promise.resolve(chercher()); });
+      document.getElementById('v743-ref').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); Promise.resolve(chercher()); }
+      });
+    }
+    if (prefill) document.getElementById('v743-ref').value = String(prefill);
+    PAN.classList.add('open');
+  }
+  function bouton() {
+    if (document.getElementById('open-catena-modal')) return;
+    var b = document.createElement('button');
+    b.className = 'hud-btn'; b.id = 'open-catena-modal';
+    b.title = 'Catena : citations des Peres alignees sur une reference biblique';
+    b.textContent = '🧔 CATENA';
+    b.addEventListener('click', function () {
+      var ref = '';
+      /* Prefill depuis une carte de revision si elle porte une reference Bible. */
+      if (window.__v741Srs) {
+        try {
+          var cs = window.__v741Srs.lire(window.__v741Srs.CLE);
+          for (var i = 0; i < cs.length; i++) {
+            if (/^Bible · /.test(cs[i].ref || '')) { ref = String(cs[i].ref).slice(7); break; }
+          }
+        } catch (e) {}
+      }
+      ouvrir(ref);
+    });
+    var m = document.getElementById('v6-more-menu');
+    if (m) { m.appendChild(b); return; }
+    var ref2 = document.getElementById('open-quiz-modal') || document.getElementById('open-srs-modal');
+    if (ref2 && ref2.parentNode) { ref2.parentNode.insertBefore(b, ref2.nextSibling); return; }
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++; var mm = document.getElementById('v6-more-menu');
+      if (mm) { mm.appendChild(b); clearInterval(t); return; }
+      if (tries > 200) clearInterval(t);
+    }, 50);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bouton);
+  else bouton();
+  window.__v743Catena = { api: true, ouvrir: ouvrir, chercher: chercher, rendu: rendu,
+    sources: function () { return DERNIER; } };
 })();
 </script>
 </body>
