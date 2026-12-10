@@ -51602,6 +51602,27 @@ window.continueTradApart = async function (msgId) {
     return false;
   }
 
+  /* v745 — fusion SRS par carte : une valeur plus recente ne doit pas
+     ERASE les notations faites sur un autre appareil. Pour chaque id,
+     on garde la version dont `last` est le plus grand. */
+  function fusionSRS(localRaw, remoteRaw) {
+    function liste(raw) {
+      try { var a = JSON.parse(raw || '[]'); return Array.isArray(a) ? a : []; }
+      catch (e) { return []; }
+    }
+    var parId = {}, out = [];
+    liste(remoteRaw).forEach(function (c) { if (c && c.id) parId[c.id] = c; });
+    liste(localRaw).forEach(function (c) {
+      if (!c || !c.id) return;
+      var r = parId[c.id];
+      if (!r) { parId[c.id] = c; return; }
+      parId[c.id] = (Number(r.last) || 0) > (Number(c.last) || 0) ? r : c;
+    });
+    Object.keys(parId).forEach(function (id) { out.push(parId[id]); });
+    out.sort(function (a, b) { return (Number(a.due) || 0) - (Number(b.due) || 0); });
+    return JSON.stringify(out);
+  }
+
   var _get = localStorage.getItem.bind(localStorage);
   var _set = localStorage.setItem.bind(localStorage);
   var _rem = localStorage.removeItem.bind(localStorage);
@@ -51834,7 +51855,14 @@ window.continueTradApart = async function (msgId) {
             } catch(err){}
             changedChat = true;
           } else if (isSynced(k)){
-            try { if (v === null){ _rem(k); _snap[k] = null; } else { _set(k, v); _snap[k] = v; } } catch(err){}
+            try {
+              if (v === null){ _rem(k); _snap[k] = null; }
+              else {
+                var vv = (k === 'theo_srs_v1') ? fusionSRS(_get(k), v) : v;
+                _set(k, vv); _snap[k] = vv;
+                if (vv !== v) queue(k, vv);
+              }
+            } catch(err){}
             changedLocal = true;
           }
         }
@@ -51935,6 +51963,7 @@ window.continueTradApart = async function (msgId) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
   window.__theoSync = {
+    fusionSRS: fusionSRS,
     pull: pull,
     pushNow: function(){ scanLocal(); flush(); },
     setEnabled: function(on){ try { _set(ON_KEY, on ? '1' : '0'); } catch(e){} },
@@ -77031,7 +77060,7 @@ body.theo-read #atc-nav-bar{display:none !important}
   'use strict';
   if (window.__v741Srs) return;
   var CLE = 'theo_srs_v1', MARKS = 'theo_panel_marks_v1', NOTES = 'theo_panel_notes_v1';
-  var JOUR = 86400000, PAN = null, REVELE = false, COURANTE = null, STATS_VUE = false;
+  var JOUR = 86400000, PAN = null, REVELE = false, COURANTE = null, STATS_VUE = false, DERNIERE = null;
 
   function lire(k) {
     try { var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a : []; }
@@ -77082,10 +77111,20 @@ body.theo-read #atc-nav-bar{display:none !important}
     } catch (e) {}
     return out;
   }
+  function cleDedup(it) {
+    var t = net(it.verso).toLowerCase(), r = net(it.ref).toLowerCase();
+    /* Un texte long suffit : la reference du chat est generique. Les textes
+       courts gardent la reference pour ne pas confondre deux « Amen ». */
+    return t.length >= 40 ? t : t + '|' + r;
+  }
   function creer() {
     var arr = lire(CLE), connus = {}, gardes = [], cree = 0;
+    var vusCle = {}, doublons = 0;
     arr.forEach(function (c) { if (c && c.id) connus[c.id] = c; });
     extraire().forEach(function (it) {
+      var dc = cleDedup(it);
+      if (vusCle[dc]) { doublons++; return; }
+      vusCle[dc] = 1;
       var c = connus[it.id];
       if (!c) {
         c = { id: it.id, ef: 2.5, iv: 0, rep: 0, due: Date.now(), last: 0 };
@@ -77095,7 +77134,7 @@ body.theo-read #atc-nav-bar{display:none !important}
       gardes.push(c);
     });
     ecrire(CLE, gardes);
-    return { cree: cree, total: gardes.length };
+    return { cree: cree, total: gardes.length, doublons: doublons };
   }
   function noter(c, q) {
     var ef = Math.max(1.3, Number(c.ef) || 2.5);
@@ -77136,6 +77175,10 @@ body.theo-read #atc-nav-bar{display:none !important}
       '.v741-notes{display:flex;gap:8px;flex-wrap:wrap}';
     document.head.appendChild(st);
   }
+  function jourLocal(ts) {
+    var d = new Date(Number(ts));
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
   function renduStats() {
     var arr = lire(CLE), list = dues(), st = document.getElementById('v741-stats');
     var zone = document.getElementById('v741-card');
@@ -77147,13 +77190,13 @@ body.theo-read #atc-nav-bar{display:none !important}
       efSum += Number(c.ef) || 2.5;
       if (c.last) {
         lastN++;
-        var k = new Date(Number(c.last)).toISOString().slice(0, 10);
+        var k = jourLocal(c.last);
         parJour[k] = (parJour[k] || 0) + 1;
       }
     });
     var bars = '';
     for (var i = 6; i >= 0; i--) {
-      var dt = new Date(Date.now() - i * 86400000), k = dt.toISOString().slice(0, 10);
+      var k = jourLocal(Date.now() - i * 86400000);
       var n = parJour[k] || 0;
       bars += '<span title="' + k + ' : ' + n + ' revision(s)" style="display:inline-flex;align-items:flex-end;width:26px;height:' +
         (10 + Math.min(n, 8) * 6) + 'px;background:rgba(var(--accent-rgb),' + (0.25 + Math.min(n, 4) * 0.16) +
@@ -77173,6 +77216,8 @@ body.theo-read #atc-nav-bar{display:none !important}
 
   function rendu() {
     if (!PAN) return;
+    var ub = document.getElementById('v741-undo');
+    if (ub) ub.disabled = !DERNIERE;
     if (STATS_VUE) { renduStats(); return; }
     var arr = lire(CLE), list = dues(), st = document.getElementById('v741-stats');
     var zone = document.getElementById('v741-card');
@@ -77210,9 +77255,20 @@ body.theo-read #atc-nav-bar{display:none !important}
     var arr = lire(CLE), cible = null;
     for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id === COURANTE.id) { cible = arr[i]; break; } }
     if (!cible) return;
+    try { DERNIERE = JSON.parse(JSON.stringify(cible)); } catch (e) { DERNIERE = null; }
     noter(cible, q);
     ecrire(CLE, arr);
     COURANTE = null; REVELE = false;
+    rendu();
+  }
+  function annuler() {
+    if (!DERNIERE) return;
+    var arr = lire(CLE), cible = null;
+    for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id === DERNIERE.id) { cible = arr[i]; break; } }
+    if (!cible) return;
+    ['ef', 'iv', 'rep', 'due', 'last'].forEach(function (k) { cible[k] = DERNIERE[k]; });
+    ecrire(CLE, arr);
+    DERNIERE = null; COURANTE = null; REVELE = false;
     rendu();
   }
   function clavier(e) {
@@ -77231,7 +77287,7 @@ body.theo-read #atc-nav-bar{display:none !important}
       css();
       PAN = document.createElement('div'); PAN.id = 'v741-pan';
       PAN.innerHTML = '<div id="v741-box"><div id="v741-head"><span>🔁 REVISION ESPACEE</span><button id="v741-close" aria-label="Fermer">✕</button></div>' +
-        '<div id="v741-stats"></div><div id="v741-actions"><button id="v741-seed">➕ Creer les cartes</button><button id="v741-stats-btn">📊 Statistiques</button></div>' +
+        '<div id="v741-stats"></div><div id="v741-actions"><button id="v741-seed">➕ Creer les cartes</button><button id="v741-stats-btn">📊 Statistiques</button><button id="v741-undo" disabled>↶ Annuler</button></div>' +
         '<div id="v741-card"></div></div>';
       document.body.appendChild(PAN);
       PAN.addEventListener('click', function (e) { if (e.target === PAN) fermer(); });
@@ -77243,6 +77299,7 @@ body.theo-read #atc-nav-bar{display:none !important}
       document.getElementById('v741-stats-btn').addEventListener('click', function () {
         STATS_VUE = !STATS_VUE; rendu();
       });
+      document.getElementById('v741-undo').addEventListener('click', annuler);
       document.addEventListener('keydown', clavier);
     }
     PAN.classList.add('open'); rendu();
@@ -77270,8 +77327,8 @@ body.theo-read #atc-nav-bar{display:none !important}
   else bouton();
 
   window.__v741Srs = {
-    CLE: CLE, JOUR: JOUR, lire: lire, ecrire: ecrire, extraire: extraire,
-    creer: creer, noter: noter, dues: dues, rendu: rendu,
+    CLE: CLE, JOUR: JOUR, cleDedup: cleDedup, lire: lire, ecrire: ecrire, extraire: extraire,
+    creer: creer, noter: noter, annuler: annuler, dues: dues, rendu: rendu,
     ouvrir: ouvrir, fermer: fermer, api: true
   };
 })();
